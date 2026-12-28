@@ -1,0 +1,45 @@
+// Offline tests of v22's own car shops: where one grows, which shop becomes one, the file of their models, the patch and its AI. See VerifyStreet.cs.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using UnityEngine;
+using CitiesStreetRacing;
+public static partial class VerifyHarmony {
+ static void V22_Shops1(){
+  int[] zero=new int[5];
+  Require(CarShopRules.Grow(4,4,zero,0,0,0,false,999)==0&&CarShopRules.Grow(1,4,zero,0,0,0,true,0)<0&&CarShopRules.Grow(2,2,zero,0,0,0,true,0)<0&&CarShopRules.Grow(3,2,zero,0,0,0,true,0)==1&&CarShopRules.Grow(2,4,zero,0,0,0,true,77)==4,"car shops: with none in the city every lot one fits on gets one");
+  Require(CarShopRules.Grow(3,4,zero,1,500,0,true,999)<0&&CarShopRules.Grow(3,4,zero,1,500,0,true,59)>0&&CarShopRules.Grow(3,4,zero,1,500,0,false,59)<0&&CarShopRules.Grow(3,4,zero,0,500,1,true,60)<0,"car shops: by chance after the first, never when switched off");
+  Require(CarShopRules.Cap(0,0)==3&&CarShopRules.Cap(400,0)==12&&CarShopRules.Cap(80,0)==4&&CarShopRules.Cap(-5,0)==3&&CarShopRules.Cap(4000,2)==2,"car shops: how many at most");
+  System.Random r=new System.Random(7);foreach(int lots in new[]{40,600,2500}){int most=0,least=99;for(int run=0;run<100;run++){int[] st=new int[5];int n=0;for(int i=0;i<lots;i++){int k=CarShopRules.Grow(1+r.Next(4),1+r.Next(4),st,0,i-n,0,true,(uint)r.Next());if(k>=0){st[k]++;n++;}}most=Math.Max(most,n);least=Math.Min(least,n);}Require(least>=1&&most<=CarShopRules.Cap(lots,0),"car shops: a city of "+lots+" lots gets "+least+" to "+most);}
+  Require(CarShopRules.Fit(3,3,new[]{0,0,2,1,0},0)==1&&CarShopRules.Fit(3,3,new[]{0,1,1,0,0},5)==3,"car shops: the kind the city has fewest of");
+  Require(!CarShopRules.Turn(false,true,999)&&CarShopRules.Turn(true,true,0)&&!CarShopRules.Turn(true,false,179)&&CarShopRules.Turn(true,false,180)&&CarShopRules.Up(0)==1&&CarShopRules.Up(2)==2,"car shops: when a standing shop becomes one, and its levels");
+  HashSet<string> keys=new HashSet<string>();string keys_="";foreach(CarShopKind q in CarShopRules.All){keys_+=q.Key+";";Require(keys.Add(q.Key)&&q.X>=1&&q.X<=4&&q.Z>=1&&q.Z<=4&&q.Names.Length>=4&&DealerBook.TradeName(q.Mask).Length>0&&q.About.IndexOf('\u2014')<0,"car shops: "+q.Title);}
+  Require(keys_=="RaceLab Car Dealership;RaceLab Tuning Shop;RaceLab Auto Repair;RaceLab Quick Lube;RaceLab Tire Center;","car shops: the names in the saves never change");
+  MethodInfo up=typeof(CarShopAI).GetMethod("GetUpgradeInfo"),done=typeof(CarShopAI).GetMethod("BuildingUpgraded");Require(up.DeclaringType==typeof(CarShopAI)&&done.DeclaringType==typeof(CarShopAI),"car shops: their own way up");
+  Console.WriteLine("v22 car shops, the rules: OK");}
+ static void V22_Shops2(){byte[] b;using(Stream s=typeof(CarShopRules).Assembly.GetManifestResourceStream("RaceLab.CarShops.bin")){Require(s!=null,"car shops: the models are in RaceLab.dll");if(s==null)return;b=new byte[(int)s.Length];int at=0;while(at<b.Length)at+=s.Read(b,at,b.Length-at);}
+  Require(b.Length<6000000,"car shops: "+b.Length/1024+" KB");List<CarShopRules.Shop> all=CarShopRules.Read(b);Require(all.Count==CarShopRules.All.Length,"car shops: "+all.Count+" of "+CarShopRules.All.Length+" in the file");
+  foreach(CarShopRules.Shop s in all){int k=CarShopRules.Of(s.Key);Require(k>=0,"car shops: "+s.Key+" is known");if(k<0)continue;CarShopKind q=CarShopRules.All[k];Require(q.X==s.X&&q.Z==s.Z,s.Key+": its lot");for(int f=0;f<2;f++){CarShopRules.Model m=CarShopRules.Mesh(s.Piece[f*4]);int foot=0,wrong=0;
+     for(int i=0;i<m.I.Length;i+=3){Vector3 p=m.V[m.I[i]],u=m.V[m.I[i+1]],v=m.V[m.I[i+2]],n=Vector3.Cross(u-p,v-p);if(n.magnitude>1e-5f&&Vector3.Dot(n.normalized,(m.N[m.I[i]]+m.N[m.I[i+1]]+m.N[m.I[i+2]]).normalized)<0)wrong++;if((Math.Abs(p.y)<.04f?1:0)+(Math.Abs(u.y)<.04f?1:0)+(Math.Abs(v.y)<.04f?1:0)==2)foot+=2;}
+     Require(m.Low.x>=-q.X*4&&m.High.x<=q.X*4&&m.Low.z>=-q.Z*4&&m.High.z<=q.Z*4&&m.Low.y==0f&&m.High.z>q.Z*4-1.5f&&m.High.y>4f&&m.High.y<14f,s.Key+": inside its lot, at the road "+m.Low+" "+m.High);Require(wrong*100<m.I.Length,s.Key+": faces outwards ("+wrong+" of "+m.I.Length/3+" don't)");
+     if(f==0)Require(m.V.Length<16000&&m.I.Length/3<=6000,s.Key+": "+m.V.Length+" corners, "+m.I.Length/3+" triangles");else Require(m.V.Length<=(2+q.X+q.Z)*80&&(m.V.Length+foot*2)*8<=65000,s.Key+" from afar: "+m.V.Length+" corners of "+(2+q.X+q.Z)*80);}
+    for(int i=1;i<8;i++)if(i!=4)Require(i<4?s.Piece[i][0]==0xff&&s.Piece[i][1]==0xd8:s.Piece[i][0]==0x89&&s.Piece[i][1]==(byte)'P',s.Key+": picture "+i);}
+  int cut=0;for(int i=0;i<40;i++){byte[] c=new byte[(int)((long)b.Length*i/40)];Buffer.BlockCopy(b,0,c,0,c.Length);try{CarShopRules.Read(c);}catch(FormatException){cut++;}}Require(cut==40,"car shops: a file cut off is refused");
+  Console.WriteLine("v22 car shops, the models: OK");}
+ // nitro at the pump, quick service, the opening day, the race against a shop's driver
+ static void V22_Shops3(){
+  Require(CarShopDays.Roll(1f,6f,8f,0f,25,false)==CarShopDays.Pump.Yes&&CarShopDays.Roll(1f,6f,8f,0f,24,false)==CarShopDays.Pump.Poor&&CarShopDays.Roll(1f,6f,8f,0f,0,true)==CarShopDays.Pump.Yes&&CarShopDays.Roll(1f,6f,20f,0f,99,false)==CarShopDays.Pump.Fast&&CarShopDays.Roll(6f,6f,8f,0f,99,false)==CarShopDays.Pump.Full&&CarShopDays.Roll(1f,6f,8f,.5f,99,false)==CarShopDays.Pump.No&&CarShopDays.Roll(0f,0f,8f,0f,99,false)==CarShopDays.Pump.No&&CarShopDays.Roll(0f,float.NaN,8f,0f,99,false)==CarShopDays.Pump.No,"pump: slowly, with the money, once a minute, never for a full tank");
+  Require(CarShopDays.Mends(DealerKind.Workshop,-1)&&!CarShopDays.Mends(DealerKind.Cars,-1)&&!CarShopDays.Mends(DealerKind.Cars,0)&&CarShopDays.Mends(DealerKind.Cars,2)&&!CarShopDays.Mends(DealerKind.Garage,-1),"quick service: where there is a workshop");
+  RmCareer c=new RmCareer();CarShopDays.Opened(c,5,1000);CarShopDays.Opened(c,5,1010);Require(CarShopDays.Opening(c,5,1000)&&CarShopDays.Opening(c,5,1023)&&!CarShopDays.Opening(c,5,1024)&&!CarShopDays.Opening(c,6,1000)&&!CarShopDays.Opening(c,5,999),"opening day: 24 hours from the first moment");
+  int notes=c.Notes.Count;CarShopDays.Opened(c,7,2000);CarShopDays.Opened(c,8,2001);Require(c.Notes.Count==notes+1&&CarShopDays.Opening(c,7,2001)&&CarShopDays.Opening(c,8,2001),"opening day: those of other days are forgotten");c.Set("shop.open.00000009","rubbish");Require(!CarShopDays.Opening(c,9,2000),"opening day: a note that can't be read is no opening day");
+  RmCareer back=RmCareer.Read(c.Write());Require(CarShopDays.Opening(back,8,2001),"opening day: kept in the career file");
+  Require(CarShopDays.Waits(c,20261226)&&CarShopDays.Won(c,7,20261226)=="","the shop's driver: waits");CarShopDays.Beat(c,0xfedcba98u,"some | car.Name_Data",20261226);back=RmCareer.Read(c.Write());Require(!CarShopDays.Waits(back,20261226)&&CarShopDays.Waits(back,20261227)&&CarShopDays.Won(back,0xfedcba98u,20261226)=="some | car.Name_Data"&&CarShopDays.Won(back,0xfedcba98u,20261227)==""&&CarShopDays.Won(back,7,20261226)=="","the shop's driver: beaten until midnight, at that shop only");
+  uint lot;string m;Require(CarShopDays.Read(CarShopDays.Tag(0x1234u,"a:b.c_Data"),out lot,out m)&&lot==0x1234u&&m=="a:b.c_Data"&&!CarShopDays.Read("shop:",out lot,out m)&&!CarShopDays.Read("cup:12345678:x",out lot,out m)&&!CarShopDays.Read("shop:zzzzzzzz:x",out lot,out m)&&!CarShopDays.Read(null,out lot,out m),"the shop's driver: the race's name read back");
+  CarFacts[] all=new CarFacts[6];for(int i=0;i<6;i++)all[i]=new CarFacts{Model="m"+i,Class=i%4,Kind=i==2?CarKind.SportBike:CarKind.Tuner,Price=10000};int[] stock={0,3,2,1,4};Require(CarShopDays.Driver(all,stock,3,false,x=>false)==3&&CarShopDays.Driver(all,stock,1,false,x=>false)==1&&CarShopDays.Driver(all,stock,3,true,x=>false)==2&&CarShopDays.Driver(all,stock,1,false,x=>x=="m1")==4&&CarShopDays.Driver(all,stock,3,false,x=>true)==-1&&CarShopDays.Driver(all,new int[0],3,false,x=>false)==-1,"the shop's driver: comes in a car the player could buy");
+  CarShopDays.Day d=new CarShopDays.Day{Car="m5"};List<int> s=new List<int>(stock);CarShopDays.Keep(all,s,d);CarShopDays.Keep(all,s,d);Require(s.Count==6&&s[5]==5,"the car won stays in the showroom");d.Car="gone";CarShopDays.Keep(all,s,d);Require(s.Count==6,"a car won that is no longer there");
+  Require(CarShopDays.Off(0f,true,false)==.1f&&CarShopDays.Off(0f,false,true)==.15f&&CarShopDays.Off(.24f,true,true)==CarShopDays.MostOff&&CarShopDays.Off(.2f,false,false)==.2f,"what is taken off");
+  RmGarage g=new RmGarage{Cash=RmGarage.MostCash};int bad=0;for(int p=1000;p<3000000;p+=p<20000?10:7770)if(g.Worth("x",p,0f)>DealerBook.Price(p,CarShopDays.MostOff,false,.15f))bad++;Require(bad==0,"offers: nobody gets rich buying and selling ("+bad+")");
+  Require(new CarShopDays.Day{Open=true}.Say("x","")=="Opening day, 10% off"&&new CarShopDays.Day{Car="x",Open=true}.Say("x","Car of the week")=="Car of the week. You beat their driver, 15% off until midnight"&&new CarShopDays.Day{Car="y"}.Say("x","a")=="a"&&CarShopDays.At(null,c,DateTime.Now,1)!=null,"offers: the words");
+  Console.WriteLine("v22 car shops, what goes on there: OK");}
+}

@@ -1,0 +1,10 @@
+*.dll
+*.exe
+*.pdb
+__pycache__/
+*.pyc
+bin/
+obj/
+Models/
+Logos.jpg
+CarShops.bin

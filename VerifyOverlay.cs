@@ -1,0 +1,31 @@
+using System;
+using System.Collections.Generic;
+using CitiesStreetRacing;
+using UnityEngine;
+// v20: what is shown over the city - places for the signs, the words on them, the director's page (no engine calls).
+public static partial class VerifyHarmony {
+ static void V20_SignRoom(){HudRoom room=new HudRoom();Rect a=new Rect(100f,200f,120f,24f),b=a,c=a;
+  Require(room.Take(ref a,2f)&&a.y==200f,"signs: the first stands where it belongs");Require(room.Take(ref b,2f)&&b.y==174f&&!b.Overlaps(a),"signs: the second on top of it ("+b.y+")");Require(room.Take(ref c,2f)&&!c.Overlaps(a)&&!c.Overlaps(b),"signs: the third on top of both");
+  int placed=3;for(int i=0;i<20;i++){Rect r=new Rect(100f,200f,120f,24f);if(room.Take(ref r,2f)){placed++;Require(r.y>=200f-24f*3.5f,"signs: never far from what they are about");}}Require(placed<=5,"signs: no tower of them ("+placed+")");
+  Rect far=new Rect(400f,200f,120f,24f);Require(room.Take(ref far,2f)&&far.y==200f,"signs: one next to them is left alone");room.Clear();Rect again=new Rect(100f,200f,120f,24f);Require(room.Take(ref again,2f)&&again.y==200f,"signs: every frame starts empty");
+  // panels are kept clear; hundreds of signs neither overlap nor overflow
+  room.Clear();Rect card=new Rect(300f,300f,400f,120f);room.Block(card);Rect low=new Rect(400f,400f,80f,24f);Require(!room.Take(ref low,2f)||!low.Overlaps(card),"signs: none on a panel");Rect edge=new Rect(400f,310f,80f,24f);Require(room.Take(ref edge,2f)&&!edge.Overlaps(card),"signs: one at a panel's edge moves off it");
+  System.Random rnd=new System.Random(5);List<Rect> all=new List<Rect>();for(int i=0;i<400;i++){Rect r=new Rect((float)rnd.NextDouble()*1900f,(float)rnd.NextDouble()*1000f,60f+(float)rnd.NextDouble()*200f,24f);if(!room.Take(ref r,2f))continue;if(all.Count<62)foreach(Rect o in all)Require(!o.Overlaps(r),"signs: two on top of each other");all.Add(r);}Require(all.Count>40,"signs: most of them find a place ("+all.Count+")");
+  Rect bad=new Rect(float.NaN,float.NaN,50f,24f);room.Take(ref bad,2f);}
+ static void V20_HudWords(){for(int i=0;i<1000;i+=37)Require(Hud.Num(i)==i.ToString()&&ReferenceEquals(Hud.Num(i),Hud.Num(i)),"numbers are kept");Require(Hud.Num(-4)=="-4"&&Hud.Num(123456)=="123456"&&Hud.Num(99.6f)=="100"&&Hud.Num(float.NaN)=="0","numbers out of the kept range, and none at all");
+  Require(Hud.Metres(0f)=="0 m"&&Hud.Metres(126f)=="130 m"&&Hud.Metres(-5f)=="0 m"&&Hud.Metres(1e9f)=="far"&&Hud.Metres(float.NaN)=="0 m","distances: "+Hud.Metres(126f));
+  Require(UiExtras.Crash(3,3)=="Crash 3  \u00b7  police, medics"&&UiExtras.Crash(12,16)=="Crash 12  \u00b7  driver hurt"&&UiExtras.Crash(1,0)=="Crash 1","a crash's sign: "+UiExtras.Crash(3,3));
+  Require(UiExtras.Meet(MeetPhase.Crowd,5,12,0)=="Street race meet: 5 of 12 here"&&UiExtras.Meet(MeetPhase.Countdown,0,0,3)=="Get ready... 3"&&UiExtras.Meet(MeetPhase.Countdown,0,0,0)=="Flares up"&&UiExtras.Meet(MeetPhase.Dispersing,0,0,0)=="","a meet's sign");
+  foreach(MeetPhase p in Enum.GetValues(typeof(MeetPhase)))if(p!=MeetPhase.Dispersing)Require(UiExtras.Meet(p,1,2,1).Length>0,"a meet's sign for "+p);foreach(NewsKind n in Enum.GetValues(typeof(NewsKind)))Require(RaceShow.Sign(n)!=Ic.None,"a picture for the news "+n);}
+ static void V20_SceneSigns(){List<CityDrama.SceneVisuals.Sign> to=new List<CityDrama.SceneVisuals.Sign>();Func<int,float,string,CityDrama.SceneView> at=(id,x,t)=>new CityDrama.SceneView{ID=id,Position=new Vector3(x,0f,0f),Label=t};
+  CityDrama.SceneView[] police={at(5,0f,"Foot pursuit"),at(6,8f,"Foot pursuit"),at(7,9f,"Police roadblock"),at(8,300f,"Foot pursuit"),at(9,600f,null)},crashes={at(1000000+3*8+4,53f,"Injured driver"),at(1000000+3*8,50f,"x"),at(1000000+3*8+2,50f,"x"),at(1000000+4*8+3,52f,"x"),at(17,0f,"x")};
+  CityDrama.SceneVisuals.Signs(police,crashes,to);Require(to.Count==6,"scene signs: one for officers side by side, one for a crash ("+to.Count+")");Require(to[3].Text=="Police"&&to[4].Text=="Crash 3  \u00b7  police, fire crew, driver hurt"&&to[4].At.x==50f&&to[5].Text=="Crash 4  \u00b7  tow truck","scene signs: "+to[4].Text);
+  CityDrama.SceneVisuals.Signs(new CityDrama.SceneView[0],new CityDrama.SceneView[0],to);Require(to.Count==0,"scene signs: gone with the scenes");}
+ static void V20_DirectorWords(){string built;foreach(string s in Enum.GetNames(typeof(RaceState))){string t=CitiesRaceLab.RaceWords.State(s);Require(t.Length>0&&(t!=s)&&t==t.ToLowerInvariant(),"director: words for "+s);}
+  foreach(string s in Enum.GetNames(typeof(RacerState))){string t=CitiesRaceLab.RaceWords.Driver(s,out built);Require(t!=s&&built=="","director: words for a driver "+s);}
+  float[] spec={1.05f,.98f,1f,.97f};string d=CitiesRaceLab.RaceWords.Driver("["+CitiesRaceLab.SpecRules.Describe(spec)+"] Infected / DNF",out built);Require(d=="infected, out of the race"&&built=="speed +5%, launch -2%, brakes +0%, corners -3%","director: how a car is built, apart from what it does ("+built+")");
+  Require(CitiesRaceLab.RaceWords.Driver(null,out built)==""&&CitiesRaceLab.RaceWords.Driver("[",out built)=="[","director: nothing known of a driver");int flags=Enum.GetValues(typeof(CitiesRaceLab.Flag)).Length;Require(CitiesRaceLab.RaceWords.Flags.Length==flags&&CitiesRaceLab.RaceWords.Orders.Length==flags,"director: a word for every flag");
+  CitiesRaceLab.RaceView v=new CitiesRaceLab.RaceView{Lap=2,Gap=float.NaN,State="None"};Require(CitiesRaceLab.RaceWords.Car(v)=="lap 2","director: a car nothing else is known of ("+CitiesRaceLab.RaceWords.Car(v)+")");v.Penalty=5f;v.Gap=1.24f;v.State="Pit stop";Require(CitiesRaceLab.RaceWords.Car(v)=="lap 2  \u00b7  1.2 s behind  \u00b7  in the pits  \u00b7  5 s penalty","director: a car's line ("+CitiesRaceLab.RaceWords.Car(v)+")");
+  Standing[] all={new Standing{Car=1,Place=1,MeetId=1,Gap=0f},new Standing{Car=2,Place=2,MeetId=1,Gap=1.5f},new Standing{Car=3,Place=3,MeetId=1,Gap=.4f},new Standing{Car=4,Place=1,MeetId=2,Gap=9f},new Standing{Car=5,Place=3,MeetId=2,Gap=8f}};string ahead,behind;
+  RaceShow.Gaps(all,all[1],out ahead,out behind);Require(ahead=="1st is 1.5 s ahead"&&behind=="3rd is 0.4 s behind","the cars around the followed one, in its own race ("+ahead+", "+behind+")");RaceShow.Gaps(all,all[0],out ahead,out behind);Require(ahead==""&&behind=="2nd is 1.5 s behind","nobody is ahead of the leader");}
+}
