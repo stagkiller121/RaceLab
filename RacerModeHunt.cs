@@ -69,7 +69,7 @@ namespace CitiesStreetRacing {
 
   // ---- 30 ----
   float trapIn=-1f;bool trapOn;
-  partial void OnRace_Hunt(){try{trapIn=-1f;trapOn=false;me.Off=false;if(!Police||race==null||!RmMore.On(Mo.Detective)||rules!=null&&rules.Tag!=null&&rules.Tag.StartsWith("own:",StringComparison.Ordinal))return;int since=Career.Add("det.since",1);if(rnd.NextDouble()<RmDetective.Trap(RmDetective.Stage(Career),since))trapIn=14f+18f*(float)rnd.NextDouble();}catch(Exception ex){HuntBad("a trap",ex);}}
+  partial void OnRace_Hunt(){try{trapIn=-1f;trapOn=false;me.Off=false;if(!Police||race==null||ProRace||!RmMore.On(Mo.Detective)||rules!=null&&rules.Tag!=null&&rules.Tag.StartsWith("own:",StringComparison.Ordinal))return;int since=Career.Add("det.since",1);if(rnd.NextDouble()<RmDetective.Trap(RmDetective.Stage(Career),since))trapIn=14f+18f*(float)rnd.NextDouble();}catch(Exception ex){HuntBad("a trap",ex);}}
   void Trap(float dt){if(trapIn<0f||phase!=Phase.Race||race==null)return;if((trapIn-=dt)>0f)return;if(me.Law.Chased){trapIn=-1f;return;}if(me.C.Speed<9f){trapIn=.5f;return;}trapIn=-1f;trapOn=true;Career.Set("det.since",0);Career.Add("det.traps",1);CareerDirty=true;me.Law.Down=0f;me.Law.Begin();me.Law.Level=Math.Max(me.Law.Level,RmDetective.Stage(Career));me.SendAt=6f;
    Popup("IT'S A TRAP! CALLOWAY KNEW THE ROUTE",3f,PoliceBlue,true);bool stood=Station()&&Block(me);if(!stood)Send(me);if(cops.Count<MostUnits)Send(me);if(RmDetective.Stage(Career)>=3)me.SpikeAt=6f;}
   partial void OnOver_Hunt(RmWhy why,int place){trapIn=-1f;}

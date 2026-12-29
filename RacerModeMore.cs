@@ -4,7 +4,7 @@ namespace CitiesStreetRacing {
  // v25: the switches of everything that came with it (user: "Add 3,4,5,7, Add all the effects, Add all of the sounds, Add all of
  // the police features, add 32, Add all of the career and driving features"). One line each here is a switch in the settings, on
  // the page in the RaceLab panel, and a line in RaceLabRacer.cfg. Read from any thread: a flag is one byte.
- public enum Mo {Impound,Lens,Beams,Paint,Heat,Loose,Haze,Hydrants,Broken,Litter,CrashCam,Voices,Echo,Doppler,Crowd,Officers,KnownCar,Boxes,Search,Hiding,Detective,Budget,Grudges,Turf,Own,Barns,Showroom,Dash,School,Calm,CopCars,Picks,Signs,Dirt}
+ public enum Mo {Impound,Lens,Beams,Paint,Heat,Loose,Haze,Hydrants,Broken,Litter,CrashCam,Voices,Echo,Doppler,Crowd,Officers,KnownCar,Boxes,Search,Hiding,Detective,Budget,Grudges,Turf,Own,Barns,Showroom,School,Calm,CopCars,Picks,Signs,Dirt,Neon,Cracks,Fly,Server}
  public static class RmMore {
   public sealed class Row {public Mo Is;public string Key,Group,Name,Hint;}
   static Row R(Mo m,string key,string group,string name,string hint){return new Row{Is=m,Key=key,Group=group,Name=name,Hint=hint};}
@@ -27,7 +27,10 @@ namespace CitiesStreetRacing {
    R(Mo.Dirt,"m.dirt","Career","Dirt, stadiums and rally stages","Races on closed tracks, and rally stages with a co-driver's notes."),
    R(Mo.Signs,"m.signs","Career","Hidden signs","Small signs on roofs, in alleys and past big jumps. They unlock parts and cars."),
    R(Mo.School,"m.school","Career","Driving school","Lessons in drifting, drafting and getting away."),
-   R(Mo.Lens,"m.lens","Looks","Rain and dirt on the camera","Drops run off the lens in the rain, dirt sticks to it off the road."),
+   R(Mo.Neon,"m.neon","Looks","Neon instruments","Metal, neon and paint for the gauge, the map and the messages. Off: the plain ones."),
+   R(Mo.Fly,"m.fly","Looks","The menu flies through the city","Each page of the menu has a building of its own, and the camera flies there through your streets. Any key skips the flight. Off: the menu opens at once."),
+   R(Mo.Cracks,"m.cracks","Looks","Cracked glass","The more your car is damaged, the more cracks there are around the picture."),
+   R(Mo.Lens,"m.lens","Looks","Rain, snow and mud on the camera","Drops run down the lens in the rain, snowflakes melt on it, and mud sticks to it off the road."),
    R(Mo.Beams,"m.beams","Looks","Headlight beams","You see the light itself in fog, rain and at night."),
    R(Mo.Paint,"m.paint","Looks","Paint that shines","Metal flake, chrome and matte paint that answer to the light around the car."),
    R(Mo.Heat,"m.heat","Looks","Hot air","The air shimmers behind exhausts and over hot roads."),
@@ -41,8 +44,8 @@ namespace CitiesStreetRacing {
    R(Mo.Echo,"m.echo","Sounds","Echo between walls","In tunnels, under bridges and between tall buildings."),
    R(Mo.Doppler,"m.doppler","Sounds","Pitch of passing cars","Sirens and cars sound higher as they come and lower as they go."),
    R(Mo.Crowd,"m.crowd","Sounds","Crowds that cheer","For close finishes, drifts and crashes."),
-   R(Mo.Dash,"m.dash","Driving","Cockpit view","A view from the driver's seat with working gauges, one more step of C."),
-   R(Mo.Calm,"m.calm","Driving","Traffic keeps to the speed limit","While you drive. Off: city cars go about twice as fast as the signs allow, as the game has them.")};
+   R(Mo.Calm,"m.calm","Driving","Traffic keeps to the speed limit","While you drive. Off: city cars go about twice as fast as the signs allow, as the game has them."),
+   R(Mo.Server,"m.server","Multiplayer","Racing only when you host","The city always runs at normal speed for everybody, nobody builds, and your guests stay in racer mode. Off: friends can build with you, and RaceLab only shows the cars.")};
   static readonly bool[] off=new bool[64];
   public static bool On(Mo m){return !off[(int)m];}
   public static void Put(Mo m,bool on){off[(int)m]=!on;}

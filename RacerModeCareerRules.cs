@@ -150,7 +150,11 @@ namespace CitiesStreetRacing {
   public static string Nemesis(RmCareer c){return c.Get("riv.nem");}public static string Rematch(RmCareer c){return c.Get("riv.again");}
   static bool Known(string[] names,string name){return name.Length>0&&Array.IndexOf(names,name)>=0;}
   // How much it is between them and the player.
-  static int Weight(RmPast p){return p.Met<3?0:p.Rams*3+p.Ahead*2+p.Behind+Math.Max(0,-p.Mood)/10;}
+  // v31: everybody the player has raced, the most personal first: for the cards in the RaceLab window.
+  public static string[] Met(RmCareer c,int most){List<string> l=new List<string>();foreach(string k in c.Notes.Keys)if(k.StartsWith("riv.",StringComparison.Ordinal)&&k!="riv.nem"&&k!="riv.again"&&RmPast.Read(c.Notes[k]).Met>0)l.Add(k.Substring(4));string nem=Nemesis(c);l.Sort((a,b)=>{if(a==b)return 0;if(a==nem)return -1;if(b==nem)return 1;RmPast p=Of(c,a),q=Of(c,b);int d=Weight(q).CompareTo(Weight(p));if(d==0)d=q.Met.CompareTo(p.Met);return d!=0?d:string.CompareOrdinal(a,b);});if(l.Count>most)l.RemoveRange(most,l.Count-most);return l.ToArray();}
+  // How personal it is, 0-1 (at 12 they can become the one rival).
+  public static float Heat(RmPast p){return Math.Min(1f,Weight(p)/24f);}
+  public static int Weight(RmPast p){return p.Met<3?0:p.Rams*3+p.Ahead*2+p.Behind+Math.Max(0,-p.Mood)/10;}
   // Rammed (hard: thrown off the road). While the race runs.
   public static void Rammed(RmCareer c,string name,bool hard){RmPast p=Of(c,name);p.Rams++;p.Mood-=hard?25:10;Keep(c,name,p);}
   // Taken out by the player: worse than any bump. counted: the knock that did it is in the books already.

@@ -85,8 +85,8 @@ namespace CitiesStreetRacing {
   partial void OnDid_Show(RmDid d){if(d.What==RmDeed.Takedown)moment.Note(1.5f,"TAKEDOWN",clock,race!=null);}
   partial void OnKeys_Show(ushort press,ref RmInput i){if(phase==Phase.Count){if(clock>.15f&&(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter)||Input.GetKeyDown(KeyCode.C)||(press&(XPad.A|XPad.Y))!=0))sweepOff=true;return;} /* (not by the key that started the race) */
    if(Input.GetKeyDown(KeyCode.M)||(press&2)!=0){OpenMap(false);return;}if(Input.GetKeyDown(KeyCode.P)||(press&4)!=0)PlayReplay();}
-  partial void OnFrame_Show(float dt){if(replay)ReplayEnd();bigMap=false;RmCar c=me.C;
-   if(photoLeft>0f){photoLeft-=Time.unscaledDeltaTime;Time.timeScale=.05f;}else if(slowLeft>0f){slowLeft-=Time.unscaledDeltaTime;Time.timeScale=.3f;}
+  partial void OnFrame_Show(float dt){if(!menu){if(replay)ReplayEnd();bigMap=false;} /* (v35: with others in the city the world goes on behind the map too) */RmCar c=me.C;
+   if(photoLeft>0f){photoLeft-=Time.unscaledDeltaTime;Mp.Pace(.05f);}else if(slowLeft>0f){slowLeft-=Time.unscaledDeltaTime;Mp.Pace(.3f);}
    Vector3 dv=c.V-wasV;dv.y=0f;wasV=c.V;if(phase!=Phase.Count)moment.See(clock,c.Grounded,c.AirTime,dv.magnitude,c.Clean<.2f,race!=null);
    if(tape.Due(clock)){tape.Next(clock);tape.Put(me,me.Drawn,me.Turned,c.Wheel);for(int pass=0;pass<2&&!tape.Full;pass++)for(int k=0;k<rides.Count;k++){Ride r=rides[k];if(r==me||r.Gone)continue;float d=(r.C.P-c.P).sqrMagnitude;if(pass==0?d<50f*50f:d>=50f*50f&&d<180f*180f)tape.Put(r,r.Drawn,r.Turned,r.C.Wheel);}}
    if(moment.Ready(clock))MomentKept();
@@ -99,7 +99,7 @@ namespace CitiesStreetRacing {
   bool Replaying{get{return replay&&menu;}}
   void MomentKept(){tape.Keep(best,moment.Key-RmMoment.Before,moment.Key+RmMoment.After);moment.Keep=-1f;moment.Have=best.Count>20;}
   RmItem ReplayItem(){if(ReplayWhen==0)return null;if(moment.Keep>=0f)MomentKept();return moment.Have?RmItem.Do(Ic.Camera,"Replay",()=>guiTodo=PlayReplay):null;}
-  void PlayReplay(){if(me==null||phase==Phase.Count)return;if(moment.Keep>=0f&&(race==null||phase==Phase.Done))MomentKept();bool kept=moment.Have&&(phase==Phase.Done||race==null&&clock-moment.Key<30f);show=kept?best:tape;RmTape.Car c;if(show.Count<30||!show.Find(me,show.Last,out c)){/* (another car since: it isn't on the tape) */show=null;Popup("NOTHING TO SHOW YET",1.4f,HudPlain);return;}
+  void PlayReplay(){if(me==null||phase==Phase.Count)return;if(Mp.On){Popup("NO REPLAYS WHILE OTHERS ARE IN THE CITY",2f,HudPlain);return;}if(moment.Keep>=0f&&(race==null||phase==Phase.Done))MomentKept();bool kept=moment.Have&&(phase==Phase.Done||race==null&&clock-moment.Key<30f);show=kept?best:tape;RmTape.Car c;if(show.Count<30||!show.Find(me,show.Last,out c)){/* (another car since: it isn't on the tape) */show=null;Popup("NOTHING TO SHOW YET",1.4f,HudPlain);return;}
    showWhat=kept?moment.What:"THE LAST SECONDS";showKey=kept?moment.Key:show.Last-1.2f;showFrom=Mathf.Max(show.First,showKey-(kept?RmMoment.Before:5f));showTo=show.Last;if(showTo-showFrom<.8f)return;showT=showFrom;showCut=-1;showAge=0f;showView=view;view=0;replay=menu=true;bigMap=false;}
   void ReplayEnd(){if(!replay)return;replay=false;view=showView;haveCam=false;show=null;}
   // (from MenuKeys, each frame; true: back to the wheel, or to the results)
@@ -119,12 +119,12 @@ namespace CitiesStreetRacing {
   float Round(float ut){if(phase!=Phase.Count||sweepOff||!StartRound)sweepNow=Mathf.MoveTowards(sweepNow,0f,ut*2.5f);else{float f;if(Intro&&!introPlain&&RmIntro.Shot(clock,field.Count,out f)>=2)sweepNow=RmIntro.Round(f);else sweepNow=Mathf.Min(sweepNow,RmShots.Round(clock));}return sweepNow;}
 
   // ================================================================== crowds
-  sealed class Fan {internal FolkBody B;internal Vector3 At,Flee;internal float Yaw,Phase,Run,Cheer;internal bool Finish,Shown;}
-  struct FanSpot {internal Vector3 From,At;internal bool Finish;}
+  sealed class Fan {internal FolkBody B;internal Vector3 At,Flee;internal float Yaw,Phase,Run,Cheer;internal bool Finish,Shown;internal int Spot;}
+  struct FanSpot {internal Vector3 From,At;internal bool Finish;internal int Spot;} // Spot (v32): the place along a professional track it is at, from 1 on (0: elsewhere)
   readonly List<Fan> fans=new List<Fan>();readonly List<FanSpot> fanTodo=new List<FanSpot>();GameObject fanRoot;CitizenInfo[] fanInfos;RmCar fanEye;int fanFrame,fanBad;Vector3 fanStart,fanEnd;bool fanEnds;readonly List<FolkBody> fanSpare=new List<FolkBody>();const int FanBodies=30; // fanSpare: bodies nobody wears just now, kept from race to race
   static readonly int[] FanMany={12,18,24,30}; // (by how much the player has drawn: FxQ.Level)
   // Where they could stand: along both kerbs at the start, and at the finish. Looked at one by one when somebody is put there.
-  void FansPlan(){FansRest();if(!Crowds){FansClear();return;}if(raceLine==null||race==null||current==null)return;int hint=0;float lat;float s=raceLine.Find(me.C.P,ref hint,60,out lat);fanStart=me.C.P;int each=FanMany[Mathf.Clamp(FxQ.Level,0,3)]/2;FanRow(raceLine.Piece(s)-2,each,false);
+  void FansPlan(){FansRest();if(!Crowds){FansClear();return;}if(raceLine==null||race==null||current==null)return;if(current.Pro&&ProTrack.On){fanStart=me.C.P;fanEnds=false;return;} /* (v32: all along the track, RacerModePro.cs) */int hint=0;float lat;float s=raceLine.Find(me.C.P,ref hint,60,out lat);fanStart=me.C.P;int each=FanMany[Mathf.Clamp(FxQ.Level,0,3)]/2;FanRow(raceLine.Piece(s)-2,each,false);
    fanEnds=false;if(current.Kind!=RmKind.Hunt&&raceLine.Gate!=null&&raceLine.Gate.Length>0){int z=raceLine.Piece(raceLine.Gate[raceLine.Gate.Length-1]);fanEnd=raceLine.C[z];if((fanEnd-fanStart).sqrMagnitude>90f*90f){fanEnds=true;FanRow(z-5,each,true);}}}
   void FanRow(int first,int most,bool finish){int n=0;for(int k=0;k<most*2&&n<most;k++){int i=first+k/2;if(i<1||i>=raceLine.N-1)continue;bool right=(k&1)==0;if(rnd.NextDouble()<.18)continue;float edge=right?raceLine.Hi[i]+RmLine.Car:raceLine.Lo[i]-RmLine.Car,off=edge+(right?1f:-1f)*(1f+1.5f*(float)rnd.NextDouble());Vector3 along=raceLine.C[i+1]-raceLine.C[i];fanTodo.Add(new FanSpot{From=raceLine.C[i],At=raceLine.C[i]+raceLine.R[i]*off+along*(float)rnd.NextDouble()*.8f,Finish=finish});n++;}}
   CitizenInfo FanInfo(){if(fanInfos==null){List<CitizenInfo> l=new List<CitizenInfo>();for(uint i=0;i<PrefabCollection<CitizenInfo>.LoadedCount();i++){CitizenInfo c=PrefabCollection<CitizenInfo>.GetLoaded(i);if(c!=null&&c.m_skinRenderer!=null&&c.m_citizenAI is ResidentAI&&c.m_agePhase>=Citizen.AgePhase.Young0)l.Add(c);}fanInfos=l.ToArray();}return fanInfos.Length==0?null:fanInfos[rnd.Next(fanInfos.Length)];}
@@ -135,18 +135,18 @@ namespace CitiesStreetRacing {
   // One more of them, if the place is any good: on the pavement, nothing between it and the road. (There is a spare body: FanReady.)
   void FanMake(FanSpot s){if(fanEye==null)fanEye=new RmCar(me.C.S,s.From,0f);fanEye.P=s.From;Vector3 head=s.From+Vector3.up*1.1f,arm=s.At-s.From;arm.y=0f;if(city.Clear(fanEye,head,arm)<.99f)return;float y,g;if(!city.Ground(fanEye,s.At+Vector3.up*.4f,.8f,out y,out g)||Math.Abs(y-s.From.y)>.7f)return;
    FolkBody b=fanSpare[fanSpare.Count-1];fanSpare.RemoveAt(fanSpare.Count-1);b.Rig.PanicVariant=fans.Count%3==0?5:fans.Count%3==1?0:4;
-   fans.Add(new Fan{B=b,At=new Vector3(s.At.x,y,s.At.z),Yaw=Mathf.Atan2(-arm.x,-arm.z),Phase=(float)rnd.NextDouble()*7f,Finish=s.Finish,Cheer=(float)rnd.NextDouble()});}
+   fans.Add(new Fan{B=b,At=new Vector3(s.At.x,y,s.At.z),Yaw=Mathf.Atan2(-arm.x,-arm.z),Phase=(float)rnd.NextDouble()*7f,Finish=s.Finish,Spot=s.Spot,Cheer=(float)rnd.NextDouble()});}
   void Fans(float dt){if(fanTodo.Count==0&&fans.Count==0)return;RmWork was=pace.Turn(RmWork.Crowd);fanFrame++;try{
     bool count=phase==Phase.Count,calm=RmHudShow.CrowdTime(count,me.C.Speed);
     if(fanTodo.Count>0&&fanFrame%(count?2:5)==0){bool put=false;int late=0;for(int k=fanTodo.Count-1;k>=0&&!put;k--){FanSpot s=fanTodo[k];float d=(s.At-me.C.P).sqrMagnitude;if(d>330f*330f){if(!s.Finish&&!count)fanTodo.RemoveAt(k);else if(s.Finish)late++;continue;}
       if(!count&&d<60f*60f){fanTodo.RemoveAt(k);continue;} /* (nobody appears out of nothing right beside the player) */if(!FanReady()&&!(calm&&FanBody()))break;fanTodo.RemoveAt(k);FanMake(s);put=true;}
      // in the countdown there is time for those at the finish as well: they wait unseen until the player comes near
      if(count&&!put&&late>0){int standing=0;for(int k=0;k<fans.Count;k++)if(!fans[k].Finish)standing++;if(RmHudShow.CrowdSpares(late,standing,(fanEnd-fanStart).magnitude,FanBodies-fans.Count)>fanSpare.Count)FanBody();}}
-    for(int k=fans.Count-1;k>=0;k--){Fan f=fans[k];float d=(f.At-me.C.P).sqrMagnitude;if(f.B.Go==null||fanEnds&&!f.Finish&&d>240f*240f&&phase!=Phase.Count||phase==Phase.Done&&d>240f*240f){FanBack(f.B);fans.RemoveAt(k);continue;}
+    for(int k=fans.Count-1;k>=0;k--){Fan f=fans[k];float d=(f.At-me.C.P).sqrMagnitude;if(f.B.Go==null||f.Spot>0&&d>320f*320f||fanEnds&&!f.Finish&&d>240f*240f&&phase!=Phase.Count||phase==Phase.Done&&d>240f*240f){FanBack(f.B);fans.RemoveAt(k);continue;}
      bool seen=d<200f*200f;if(seen!=f.Shown){f.Shown=seen;f.B.Go.SetActive(seen);}if(!seen||d>80f*80f&&(fanFrame+k)%3!=0)continue;FanStep(f,d>80f*80f?dt*3f:dt);}}
    catch(Exception ex){FansClear();if(showErrors++<5)Debug.LogWarning("[RaceLab] Racer mode, the crowd: "+ex);}finally{pace.Mark(was);}}
   void FanStep(Fan f,float dt){f.Phase+=dt;float yaw=f.Yaw;bool wild=false;if(f.Run>0f){f.Run-=dt;f.At+=f.Flee*(5.2f*dt);f.B.Place(f.At,Mathf.Atan2(f.Flee.x,f.Flee.z),RigMotion.Panic,f.Phase,5.2f);return;}
-   for(int k=0;k<rides.Count;k++){RmCar c=rides[k].C;Vector3 d=f.At-c.P;d.y=0f;float l=d.sqrMagnitude;if(l>45f*45f)continue;float v=c.Speed;if(v>9f||phase==Phase.Count)wild=true;if(rides[k]==me&&l>9f)yaw=Mathf.Atan2(-d.x,-d.z);if(v<5f)continue;Vector2 w=RmHudShow.Away(RmMath.Flat(c.P),RmMath.Flat(c.V),RmMath.Flat(f.At),c.HalfWidth+1.1f,1.1f);if(w==Vector2.zero)continue;
+   for(int k=0;k<rides.Count;k++){RmCar c=rides[k].C;Vector3 d=f.At-c.P;d.y=0f;float l=d.sqrMagnitude;if(l>45f*45f)continue;float v=c.Speed;if(v>9f||phase==Phase.Count)wild=true;if(rides[k]==me&&l>9f)yaw=Mathf.Atan2(-d.x,-d.z);if(v<5f||f.Spot>0)continue;Vector2 w=RmHudShow.Away(RmMath.Flat(c.P),RmMath.Flat(c.V),RmMath.Flat(f.At),c.HalfWidth+1.1f,1.1f);if(w==Vector2.zero)continue;
     f.Flee=new Vector3(w.x,0f,w.y);fanEye.P=f.At;if(city.Clear(fanEye,f.At+Vector3.up*1.1f,f.Flee*5f)<.6f){Vector3 on=c.V;on.y=0f;f.Flee=on.normalized;}f.Run=1.3f;return;}
    if(!wild&&f.Cheer>Cheers||f.Cheer>.9f){f.B.Place(f.At,yaw,RigMotion.Idle,f.Phase,0f);return;}Vector3 at=f.At;at.y+=.13f*Math.Abs(Mathf.Sin(f.Phase*(5f+2f*f.Cheer)))*(wild?1f:.3f);f.B.Place(at,yaw,RigMotion.Panic,f.Phase*.6f,0f);}
   void FansRest(){fanTodo.Clear();foreach(Fan f in fans)FanBack(f.B);fans.Clear();fanBad=0;}

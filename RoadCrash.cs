@@ -13,6 +13,8 @@ namespace RoadDrama {
    if(Math.Abs(height)>2.5f) return false; float t0=0,t1=1;
    return Slab(x0,x1-x0,halfX,ref t0,ref t1) && Slab(z0,z1-z0,halfZ,ref t0,ref t1);
   }
+  // The floor through three heights: here, 3 m on along dir and 2 m to its right (a step of more than half of that is a wall, or another level: level there).
+  public static Quaternion Slope(float here,float on,float right,Vector3 dir){float a=on-here,b=right-here;if(!(Math.Abs(a)<1.5f))a=0f;if(!(Math.Abs(b)<1f))b=0f;Vector3 f=new Vector3(dir.x*3f,a,dir.z*3f),r=new Vector3(dir.z*2f,b,-dir.x*2f);return Quaternion.LookRotation(f,Vector3.Cross(f,r));}
   static bool Slab(float p,float d,float half,ref float t0,ref float t1) {
    if(Math.Abs(d)<.00001f) return Math.Abs(p)<=half;
    float a=(-half-p)/d,b=(half-p)/d; if(a>b) { float swap=a;a=b;b=swap; }
@@ -128,7 +130,7 @@ namespace RoadDrama {
  }
  // Physics stays on the Unity thread; immutable poses cross into native simulation.
  public sealed class CrashEffects:MonoBehaviour {
-  sealed class Proxy { internal Wreck Wreck; internal GameObject Root,Floor; internal Rigidbody Body; internal PhysicMaterial Material; internal bool Paused; internal Vector3 Velocity,Angular; }
+  sealed class Proxy { internal Wreck Wreck; internal GameObject Root,Floor; internal Rigidbody Body; internal PhysicMaterial Material; internal bool Paused; internal Vector3 Velocity,Angular; internal float LookAt; }
   readonly Dictionary<ushort,Proxy> proxies=new Dictionary<ushort,Proxy>();
   void FixedUpdate() {
    Wreck[] snapshot=CrashEngine.Published; HashSet<ushort> present=new HashSet<ushort>();
@@ -141,7 +143,7 @@ namespace RoadDrama {
      p.Root.transform.position=w.Initial; p.Root.transform.rotation=w.Rotation;
      BoxCollider box=p.Root.AddComponent<BoxCollider>(); box.size=w.Size; box.center=Vector3.up*w.Size.y*.5f;
      p.Material=new PhysicMaterial("RoadDrama road friction"); p.Material.dynamicFriction=.55f; p.Material.staticFriction=.75f; p.Material.bounciness=.08f; box.material=p.Material;
-     p.Root.AddComponent<CitiesStreetRacing.CrumpleProbe>().Car=w.ID;p.Body=p.Root.AddComponent<Rigidbody>(); p.Body.mass=w.Mass; p.Body.centerOfMass=Vector3.up*w.Size.y*.42f; p.Body.drag=.08f; p.Body.angularDrag=.25f; p.Body.solverIterations=8; p.Body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic; p.Body.maxAngularVelocity=10;
+     p.Root.AddComponent<CitiesStreetRacing.CrumpleProbe>().Car=w.ID;p.Body=p.Root.AddComponent<Rigidbody>(); p.Body.mass=w.Mass; p.Body.centerOfMass=Vector3.up*w.Size.y*.42f; p.Body.drag=.08f; p.Body.angularDrag=.25f; p.Body.solverIterations=8; p.Body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic; p.Body.maxAngularVelocity=10; p.Body.maxDepenetrationVelocity=1.5f; /* v34: two that overlap when the second becomes a wreck are eased apart, not shot into the air */
      p.Body.velocity=w.Velocity; p.Body.angularVelocity=w.Angular;
      { CitiesStreetRacing.CrumpleProbe probe=p.Root.GetComponent<CitiesStreetRacing.CrumpleProbe>(); if(probe!=null) probe.Prime(p.Body); } // v17 dents: how it moves into its first step - a car that becomes a wreck against another meets it in that one
      p.Floor.transform.position=w.Initial-Vector3.up*.15f; p.Floor.transform.rotation=w.Rotation;
@@ -151,10 +153,15 @@ namespace RoadDrama {
      proxies[w.ID]=p;
     }
     if(paused!=p.Paused) { p.Paused=paused; if(paused) { p.Velocity=p.Body.velocity;p.Angular=p.Body.angularVelocity;p.Body.isKinematic=true; } else { p.Body.isKinematic=false;p.Body.velocity=p.Velocity;p.Body.angularVelocity=p.Angular; } }
+    if(!paused){Vector3 up=p.Body.velocity;if(up.y>4.5f){up.y=4.5f;p.Body.velocity=up;}if((p.LookAt-=Time.fixedDeltaTime)<=0f&&up.sqrMagnitude>.04f){p.LookAt=.1f;Lay(p,up);}}
     w.Pose=new CrashPose { Position=p.Body.position,Rotation=p.Body.rotation,Velocity=p.Body.velocity/CrashRules.VelocityScale };
    }
    foreach(ushort id in new List<ushort>(proxies.Keys)) if(!present.Contains(id)) { Dispose(proxies[id]); proxies.Remove(id); }
   }
+  // v34: the road under it, as it is where the car has got to. (The floor lay as the car had stood: from a car going uphill, or with its nose up, it led on
+  // into the air, and the wreck slid up it.)
+  static void Lay(Proxy p,Vector3 v){Vector3 at=p.Body.position;float ground=CityDrama.PedestrianRoutes.Ground(at,at.y);Vector3 dir=new Vector3(v.x,0f,v.z);dir=dir.sqrMagnitude>.04f?dir.normalized:Vector3.forward;Vector3 side=new Vector3(dir.z,0f,-dir.x);
+   Quaternion q=CrashRules.Slope(ground,CityDrama.PedestrianRoutes.Ground(at+dir*3f,ground),CityDrama.PedestrianRoutes.Ground(at+side*2f,ground),dir);Vector3 to=new Vector3(at.x,ground,at.z);if((p.Floor.transform.position+Vector3.up*.15f-to).sqrMagnitude<.0001f&&Quaternion.Angle(q,p.Floor.transform.rotation)<.3f)return;p.Floor.transform.position=to-Vector3.up*.15f;p.Floor.transform.rotation=q;}
   static void Dispose(Proxy p) { UnityEngine.Object.Destroy(p.Root); UnityEngine.Object.Destroy(p.Floor); UnityEngine.Object.Destroy(p.Material); }
   void OnDestroy() { foreach(Proxy p in proxies.Values) Dispose(p); proxies.Clear(); }
  }

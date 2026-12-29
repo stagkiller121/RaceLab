@@ -57,17 +57,19 @@ namespace CitiesStreetRacing {
  // A course from above, drawn once into a texture (it was one GUI call per point of the course, every frame); the cars
  // go on top as discs.
  public sealed class UiMap {
+  public bool Glow; // v31: a line of light, white, to be tinted when drawn
   Texture2D tex;object key;int tw,th,aw,ah;Vector2 mid;float scale;static readonly List<UiMap> live=new List<UiMap>();
   // source: the published array itself - a new one means a new course. False: nothing to draw. Repaint only.
   public bool Set(object source,Vector2[][] ways,int w,int h,float pad){if(w<16||h<16||ways==null)return false;if(source==key&&tex!=null&&w==aw&&h==ah)return true;aw=w;ah=h;w=w+8&~15;h=h+8&~15; /* (in steps: not a new one for every pixel a window is pulled) */if(source==key&&tex!=null&&w==tw&&h==th)return true;int n=0;Vector2 lo=Vector2.zero,hi=Vector2.zero;foreach(Vector2[] l in ways)foreach(Vector2 p in l){if(n++==0)lo=hi=p;lo=Vector2.Min(lo,p);hi=Vector2.Max(hi,p);}if(n<2)return false;
    tw=w;th=h;mid=(lo+hi)*.5f;scale=Mathf.Min((w-2f*pad)/Mathf.Max(1f,hi.x-lo.x),(h-2f*pad)/Mathf.Max(1f,hi.y-lo.y));if(!(scale>0f))return false;Color[] px=Draw(ways,w,h);
    Free();key=source;tex=new Texture2D(w,h,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp,hideFlags=HideFlags.HideAndDontSave};tex.SetPixels(px);tex.Apply(false,true);live.Add(this);return true;}
-  Color[] Draw(Vector2[][] ways,int w,int h){float[] near=new float[w*h];for(int i=0;i<near.Length;i++)near[i]=99f;const float reach=5f;
+  Color[] Draw(Vector2[][] ways,int w,int h){float[] near=new float[w*h];for(int i=0;i<near.Length;i++)near[i]=99f;float reach=Glow?13f:5f;
    foreach(Vector2[] l in ways)for(int i=0;i+1<l.Length;i++){Vector2 a=To(l[i]),b=To(l[i+1]),d=b-a;float q=Mathf.Max(1e-4f,d.sqrMagnitude);int x0=Mathf.Max(0,(int)(Mathf.Min(a.x,b.x)-reach)),x1=Mathf.Min(w-1,(int)(Mathf.Max(a.x,b.x)+reach)),y0=Mathf.Max(0,(int)(Mathf.Min(a.y,b.y)-reach)),y1=Mathf.Min(h-1,(int)(Mathf.Max(a.y,b.y)+reach));
     for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){Vector2 p=new Vector2(x+.5f,y+.5f);float t=Mathf.Clamp01(Vector2.Dot(p-a,d)/q),e=(p-a-d*t).magnitude;if(e<near[y*w+x])near[y*w+x]=e;}}
-   Color[] px=new Color[w*h];for(int i=0;i<px.Length;i++){float road=Mathf.Clamp01(2.2f-near[i]),edge=Mathf.Clamp01(4.2f-near[i])*.6f;px[i]=new Color(.62f*road,.68f*road,.78f*road,Mathf.Max(road,edge));}return px;}
+   Color[] px=new Color[w*h];if(Glow){for(int i=0;i<px.Length;i++){float g=Mathf.Clamp01(1f-near[i]/13f),a=Mathf.Max(Mathf.Clamp01(2.3f-near[i]),.55f*g*g);px[i]=new Color(1f,1f,1f,a);}return px;}for(int i=0;i<px.Length;i++){float road=Mathf.Clamp01(2.2f-near[i]),edge=Mathf.Clamp01(4.2f-near[i])*.6f;px[i]=new Color(.62f*road,.68f*road,.78f*road,Mathf.Max(road,edge));}return px;}
   Vector2 To(Vector2 p){return new Vector2(tw*.5f+(p.x-mid.x)*scale,th*.5f+(p.y-mid.y)*scale);} // rows bottom up, as the city's z
   public void Draw(Rect r){if(tex!=null&&Event.current.type==EventType.Repaint)GUI.DrawTexture(r,tex);}
+  public void Draw(Rect r,Color c){if(tex==null)return;Ui.Draw(r,tex,c);}
   public Vector2 At(Rect r,Vector2 p,float inset){Vector2 q=To(p);q=new Vector2(q.x*r.width/Mathf.Max(1,tw),q.y*r.height/Mathf.Max(1,th));return new Vector2(Mathf.Clamp(r.x+q.x,r.x+inset,r.xMax-inset),Mathf.Clamp(r.yMax-q.y,r.y+inset,r.yMax-inset));}
   // Is a point of the city on it at all (At holds it to the edge)?
   public bool Shows(Rect r,Vector2 p){Vector2 q=To(p);return tex!=null&&q.x>=0f&&q.x<=tw&&q.y>=0f&&q.y<=th;}

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace CitiesRaceLab {
  public sealed class IncidentSave:SerializableDataExtensionBase {
   public override void OnSaveData(){if(CitiesStreetRacing.TwoCopies.Down||Incidents.Pending!=null)return;try{serializableDataManager.SaveData("RaceLab.Scenes.v1",Incidents.Save());}catch(Exception ex){Debug.LogError("[RaceLab] Save: "+ex);}}
-  public override void OnLoadData(){Incidents.Pending=serializableDataManager.LoadData("RaceLab.Scenes.v1");}
+  public override void OnLoadData(){Incidents.Pending=null;if(CitiesStreetRacing.Mp.Coming)return;Incidents.Pending=serializableDataManager.LoadData("RaceLab.Scenes.v1");}
  }
  public static partial class Incidents {
   internal static byte[] Pending;

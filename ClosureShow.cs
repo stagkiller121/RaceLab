@@ -8,18 +8,21 @@ namespace CitiesStreetRacing {
  public sealed class ClosureShow:MonoBehaviour {
   const float Far=1600f,High=.85f,Top=.09f;const int Piece=45; // Piece: barrier pieces to a stretch
   sealed class Built {internal GameObject Root;internal readonly List<GameObject> Parts=new List<GameObject>();internal readonly List<Vector3> At=new List<Vector3>();internal readonly List<Mesh> Meshes=new List<Mesh>();}
+  readonly Queue<Action> todo=new Queue<Action>(); // v32: the pieces of professional tracks still to be made
   readonly Dictionary<ClosedPlan,Built> built=new Dictionary<ClosedPlan,Built>();readonly List<ClosedPlan> gone=new List<ClosedPlan>();Material wall,sign,board,lamp,post;float look;ClosedPlan[] was;int errors;
   static Shader Find(params string[] names){foreach(string n in names){Shader s=Shader.Find(n);if(s!=null)return s;}return null;}
-  void Update(){ClosedPlan[] now=RoadClosure.Published;if(now!=was){was=now;try{Change(now);}catch(Exception ex){if(errors++<5)Debug.LogError("[RaceLab] Closed roads, drawing them: "+ex);}}if(built.Count==0)return;
+  void Update(){ClosedPlan[] now=RoadClosure.Published;if(now!=was){was=now;try{Change(now);}catch(Exception ex){if(errors++<5)Debug.LogError("[RaceLab] Closed roads, drawing them: "+ex);}}if(built.Count==0){todo.Clear();return;}
+   {float t0=Time.realtimeSinceStartup;while(todo.Count>0&&Time.realtimeSinceStartup-t0<.004f){Action a=todo.Dequeue();try{a();}catch(Exception ex){if(errors++<5)Debug.LogError("[RaceLab] Professional track, a piece: "+ex);}}}
    if(lamp!=null)lamp.color=Mathf.Repeat(Time.time,1f)<.5f?new Color(1f,.62f,.08f,1f):new Color(.3f,.17f,.03f,1f);
    if(Time.time<look)return;look=Time.time+.4f;Camera c=Camera.main;if(c==null)return;Vector3 eye=c.transform.position;foreach(Built b in built.Values)for(int i=0;i<b.Parts.Count;i++){bool near=(b.At[i]-eye).sqrMagnitude<Far*Far;if(b.Parts[i].activeSelf!=near)b.Parts[i].SetActive(near);}}
   void Change(ClosedPlan[] now){gone.Clear();foreach(ClosedPlan p in built.Keys)if(Array.IndexOf(now,p)<0)gone.Add(p);foreach(ClosedPlan p in gone){Drop(built[p]);built.Remove(p);}foreach(ClosedPlan p in now)if(!built.ContainsKey(p)){Built b=new Built();built[p]=b;Build(p,b);}look=0f;}
   static void Drop(Built b){if(b.Root!=null)Destroy(b.Root);foreach(Mesh m in b.Meshes)if(m!=null)Destroy(m);}
-  void OnDestroy(){foreach(Built b in built.Values)Drop(b);built.Clear();foreach(Material m in new[]{wall,sign,board,lamp,post})if(m!=null){if(m.mainTexture!=null)Destroy(m.mainTexture);Destroy(m);}}
+  void OnDestroy(){foreach(Built b in built.Values)Drop(b);built.Clear();todo.Clear();ProShow.Forget();foreach(Material m in new[]{wall,sign,board,lamp,post})if(m!=null){if(m.mainTexture!=null)Destroy(m.mainTexture);Destroy(m);}}
   void Make(){if(wall!=null)return;Shader d=Find("Diffuse","Standard"),u=Find("Sprites/Default","Unlit/Color","Diffuse");wall=new Material(d){mainTexture=Stripes()};post=new Material(d){color=new Color(.42f,.44f,.46f)};board=new Material(d){mainTexture=Words()};sign=new Material(u){mainTexture=Disc()};lamp=new Material(u){color=new Color(1f,.62f,.08f,1f)};}
   void Build(ClosedPlan p,Built b){Make();b.Root=new GameObject("RaceLab closed roads");
    // along the course
    for(int i=0;i<p.Fence.Length;i+=Piece){ClosureMesh m=new ClosureMesh();for(int j=i;j<Math.Min(p.Fence.Length,i+Piece);j++)m.Barrier(p.Fence[j].A,p.Fence[j].B,p.Fence[j].Along,High,RoadClosure.Thick,Top);Put(b,m,wall);}
+   if(p.Pro!=null)ProShow.Plan(p.Pro,(q,n,u,t,k,shadow)=>{if(b.Root==null)return;ClosureMesh m=new ClosureMesh(q,n,u,t);Put(b,m,k,shadow);},todo);
    // across the side streets
    for(int i=0;i<p.Mouths.Length;i+=12){ClosureMesh w=new ClosureMesh(),s=new ClosureMesh(),d=new ClosureMesh(),l=new ClosureMesh(),q=new ClosureMesh();
     for(int j=i;j<Math.Min(p.Mouths.Length,i+12);j++){ClosedMouth m=p.Mouths[j];Vector3 side=m.B-m.A;float wide=side.magnitude;if(wide<1f)continue;side/=wide;w.Row(m.A,m.B,High,RoadClosure.Thick,Top);Vector3 mid=(m.A+m.B)*.5f,o=m.Out;
@@ -29,9 +32,10 @@ namespace CitiesStreetRacing {
      foreach(Vector3 e in new[]{m.A+side*.6f,mid-side*1.3f,mid+side*1.3f,m.B-side*.6f})l.Box(e+Vector3.up*(High+.12f),side,Vector3.up,o,new Vector3(.11f,.13f,.09f),false);}
     Put(b,w,wall);Put(b,s,sign);Put(b,d,board);Put(b,l,lamp);Put(b,q,post);}}
   static Vector3 Facing(Vector3 o){return new Vector3(-o.z,0f,o.x);} // the right hand of whoever reads what faces `o`
-  void Put(Built b,ClosureMesh m,Material k){if(m.P.Count==0)return;Mesh h=m.Done();b.Meshes.Add(h);GameObject g=new GameObject("barriers");g.transform.SetParent(b.Root.transform,false);g.transform.position=m.Mid;g.AddComponent<MeshFilter>().sharedMesh=h;MeshRenderer r=g.AddComponent<MeshRenderer>();r.sharedMaterial=k;r.shadowCastingMode=k==wall?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off;b.Parts.Add(g);b.At.Add(m.Mid);}
+  void Put(Built b,ClosureMesh m,Material k){Put(b,m,k,k==wall);}
+  void Put(Built b,ClosureMesh m,Material k,bool shadow){if(m.P.Count==0)return;Mesh h=m.Done();b.Meshes.Add(h);GameObject g=new GameObject("barriers");g.transform.SetParent(b.Root.transform,false);g.transform.position=m.Mid;g.AddComponent<MeshFilter>().sharedMesh=h;MeshRenderer r=g.AddComponent<MeshRenderer>();r.sharedMaterial=k;r.shadowCastingMode=shadow?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off;b.Parts.Add(g);b.At.Add(m.Mid);}
   static Texture2D Tex(int w,int h,Func<int,int,Color32> at,TextureWrapMode wrap){Texture2D t=new Texture2D(w,h,TextureFormat.RGBA32,true){wrapMode=wrap,filterMode=FilterMode.Bilinear,anisoLevel=4};Color32[] p=new Color32[w*h];for(int y=0;y<h;y++)for(int x=0;x<w;x++)p[y*w+x]=at(x,y);t.SetPixels32(p);t.Apply(true);return t;}
-  static Texture2D Stripes(){return Tex(64,16,(x,y)=>x==0||x==32?new Color32(60,60,60,255):y<2?new Color32(90,90,88,255):x<32?new Color32(205,32,28,255):new Color32(236,236,230,255),TextureWrapMode.Repeat);}
+  internal static Texture2D Stripes(){return Tex(64,16,(x,y)=>x==0||x==32?new Color32(60,60,60,255):y<2?new Color32(90,90,88,255):x<32?new Color32(205,32,28,255):new Color32(236,236,230,255),TextureWrapMode.Repeat);}
   static Texture2D Disc(){return Tex(64,64,(x,y)=>{float dx=x-31.5f,dy=y-31.5f,r=Mathf.Sqrt(dx*dx+dy*dy);if(r>31f)return new Color32(255,255,255,0);if(r>28.5f)return new Color32(245,245,245,255);return Math.Abs(dy)<6f&&Math.Abs(dx)<21f?new Color32(245,245,245,255):new Color32(200,20,24,255);},TextureWrapMode.Clamp);}
   static Texture2D Words(){bool[,] on=ClosureSign.Draw("ROAD CLOSED",128,40);return Tex(128,40,(x,y)=>x<2||y<2||x>125||y>37?new Color32(20,20,20,255):on[x,y]?new Color32(15,15,15,255):new Color32(250,196,30,255),TextureWrapMode.Clamp);}
  }
@@ -44,6 +48,8 @@ namespace CitiesStreetRacing {
  // A mesh in the making: barriers, boxes and faces in the city's own places (turned into places round its middle at the end).
  public sealed class ClosureMesh {
   public readonly List<Vector3> P=new List<Vector3>(),N=new List<Vector3>();public readonly List<Vector2> U=new List<Vector2>();public readonly List<int> T=new List<int>();public Vector3 Mid;
+  public ClosureMesh(){}
+  public ClosureMesh(List<Vector3> p,List<Vector3> n,List<Vector2> u,List<int> t){P=p;N=n;U=u;T=t;}
   void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 n,Vector2 ua,Vector2 ub,Vector2 uc,Vector2 ud){int i=P.Count;P.Add(a);P.Add(b);P.Add(c);P.Add(d);for(int k=0;k<4;k++)N.Add(n);U.Add(ua);U.Add(ub);U.Add(uc);U.Add(ud);bool turn=Vector3.Dot(Vector3.Cross(b-a,c-a),n)<0f; /* (wound so that it is seen from where n points) */if(turn)T.AddRange(new[]{i,i+2,i+1,i,i+3,i+2});else T.AddRange(new[]{i,i+1,i+2,i,i+2,i+3});}
   // One piece of barrier from a to b: a wide foot, a narrow top, both long sides and the top; its stripes 2 m wide.
   public void Barrier(Vector3 a,Vector3 b,float along,float high,float thick,float top,bool ends=false){Vector3 d=b-a;float len=Mathf.Sqrt(d.x*d.x+d.z*d.z);if(len<.05f)return;Vector3 s=new Vector3(d.z/len,0f,-d.x/len),down=Vector3.up*.25f,up=Vector3.up*high;float u=along/4f,v=(along+len)/4f;

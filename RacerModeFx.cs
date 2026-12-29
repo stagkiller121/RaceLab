@@ -192,7 +192,7 @@ namespace CitiesStreetRacing {
   internal static bool Once(int frame){if(drewAt==frame)return false;drewAt=frame;return true;}
   public string GetName(){return "RaceLabRacerMode";}
   public DrawCallData GetDrawCallData(){return default(DrawCallData);}
-  public void BeginRendering(RenderManager.CameraInfo info){try{seenAt=Time.frameCount;RmLights.Begin();RacerMode r=RacerMode.Me;if(RacerMode.Out&&r!=null&&errors<=5&&Once(seenAt))r.DrawCars(info);}catch(Exception ex){if(errors++<5)Debug.LogError("[RaceLab] Racer mode, drawing: "+ex);}
+  public void BeginRendering(RenderManager.CameraInfo info){try{seenAt=Time.frameCount;RmLights.Begin();RacerMode r=RacerMode.Me;if(RacerMode.Out&&r!=null&&errors<=5&&Once(seenAt))r.DrawCars(info);if(errors<=5)RacerMode.DrawMates(info);}catch(Exception ex){if(errors++<5)Debug.LogError("[RaceLab] Racer mode, drawing: "+ex);}
    if(!RacerMode.On)try{RaceMarks.Draw(info);}catch(Exception ex){RmFlares.Failed(ex);}
    try{RmFlares.Frame(info);}catch(Exception ex){RmFlares.Failed(ex);}
    try{RmLights.Flush();}catch(Exception ex){RmLights.Failed(ex);}}

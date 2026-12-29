@@ -53,7 +53,7 @@ namespace CitiesStreetRacing {
   GarageDesk desk;UiWindow shopWindow;Action shopBody;Func<Vector2,bool> beside;Light keyLamp,backLamp;float shopTilt,shopFree=1f;
   bool shopAsk; // it is a car shop's workshop that opens
   internal void OpenGarage(){if(!On||garage||me==null||city==null)return;if(phase!=Phase.Roam){Popup("FINISH OR LEAVE THE RACE FIRST",2f,new Color(1f,.75f,.3f));return;}if(me.Law.Chased){Popup("LOSE THE POLICE FIRST",2f,new Color(.6f,.72f,1f));return;}
-   if(me.Duty)DutyEnd(null);TestDone(false);menu=false;me.Law.Clear(0f);me.In=new RmInput();bool fit=homeAsk||AtGarage||AtHome;Rest();if(desk==null){desk=new GarageDesk{Choose=PickCar,Fitted=SaveShop};shopBody=()=>desk.Body(shopWindow.Inner);beside=p=>shopWindow==null||!shopWindow.Rect.Contains(p);}
+   if(me.Duty)DutyEnd(null);TestDone(false);menu=false;me.Law.Clear(0f);me.In=new RmInput();bool fit=homeAsk||AtGarage||AtHome||Mp.Guest; /* (v35: a guest has no home in this city) */Rest();if(desk==null){desk=new GarageDesk{Choose=PickCar,Fitted=SaveShop};shopBody=()=>desk.Body(shopWindow.Inner);beside=p=>shopWindow==null||!shopWindow.Rect.Contains(p);}
    desk.Open(me.Info,shopAsk?2:0,shopAsk,fit&&!shopAsk);desk.Yaw=RmMath.Wrap(me.C.Yaw+Mathf.PI*.8f);shopTilt=desk.Tilt;shopFree=1f;garage=true;foreach(Forecourt f in forecourts)if(f.Light!=null)f.Light.SetActive(false);} /* (Garages lights them again) */
   // At rest on its wheels: nothing moves while the garage is open.
   void Rest(){RmCar c=me.C;RmInput still=new RmInput{Hand=true};c.Stop();for(int k=0;k<360&&(k<30||!c.Grounded||Math.Abs(c.V.y)>.1f);k++)c.Step(still,city,1f/120f);if(!c.Sane)c.Put(safe+Vector3.up*.3f,safeYaw);c.Stop();c.Hits.Clear();}

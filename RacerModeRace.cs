@@ -51,8 +51,13 @@ namespace CitiesStreetRacing {
   public bool Lay(RmEvent e,List<int> order,Func<ushort,RmRoad> road,List<Edge> way,List<int> legs,List<Vector3> gates){int at=way.Count>0?way[way.Count-1].To:Nearest(e.Start),f;if(at<0)return false;
    // (a start half way along a street: off along that street, the way the grid was pointed)
    Edge on;if(way.Count==0&&(P[at]-e.Start).sqrMagnitude>144f&&Street(e.Start,road,out f,out on)){Vector3 d=P[on.To]-P[f];int s=d.x*e.Facing.x+d.z*e.Facing.z>=0f?f:on.To,z=s==f?on.To:f;foreach(Edge o in Out[s])if(o.Seg==on.Seg&&o.To==z){way.Add(o);at=z;break;}}
-   Vector3 was=e.Start;int laps=e.Loop?e.Laps:1;for(int lap=0;lap<laps;lap++)foreach(int c in order){int to=Through(at,was,e.Cp[c],road,way);if(to<0)return false;at=to;was=e.Cp[c];legs.Add(way.Count);gates.Add(was);}
+   Vector3 was=e.Start;int laps=e.Loop?e.Laps:1,node=at,had=way.Count,skip=-1,lapWay=0,lapLegs=0;for(int lap=0;lap<laps;lap++){
+    // v32: round a track with barriers every lap goes the same way (skip: how much of the first lap lies before it closes; -1: not such a race)
+    if(lap==1&&e.Pro&&way.Count>4){lapWay=way.Count;lapLegs=legs.Count;Edge a=way[0],z=way[lapWay-1];skip=z.Seg==a.Seg&&z.Back==a.Back?1:had==0&&z.To==node&&z.Seg!=a.Seg?0:-1;}
+    if(lap>0&&skip>=0){for(int k=skip;k<lapWay;k++)way.Add(way[k]);for(int k=0;k<lapLegs;k++){legs.Add(legs[k]+lap*(lapWay-skip));gates.Add(gates[k]);}at=way[way.Count-1].To;continue;}
+    foreach(int c in order){int to=Through(at,was,e.Cp[c],road,way);if(to<0)return false;at=to;was=e.Cp[c];legs.Add(way.Count);gates.Add(was);}}
    if(way.Count==0)return false;
+   if(skip>=0){for(int k=0;k<4&&skip+k<lapWay;k++)way.Add(way[skip+k]);return true;} /* (and on round it to slow down) */
    for(int k=0;k<4;k++){Edge last=way[way.Count-1];int best=-1;float bs=-2f;List<Edge> o=Out[at];Vector3 from=P[at];foreach(Edge b in o)if(b.Seg==last.Seg)from=P[b.To];for(int q=0;q<o.Count;q++){if(o[q].Shut||o[q].Seg==last.Seg)continue;float s=Vector3.Dot((P[o[q].To]-P[at]).normalized,(P[at]-from).normalized);if(s>bs){bs=s;best=q;}}if(best<0)break;way.Add(o[best]);at=o[best].To;}
    return true;}
   // The street a place lies on, as the way out of one of its ends (false: on none).
@@ -100,7 +105,7 @@ namespace CitiesStreetRacing {
  public enum RmKind {Sprint,Circuit,Hunt,Dash,Cones,Tag,Extend,Knock,Duel,Job,Flag,Paint,Frenzy,Rally,Cross}
  // One race: where, and by which rules.
  public sealed class RmEvent {
-  public string Name="";public RmKind Kind;public Vector3[] Cp=new Vector3[0];public int Laps=1;public Vector3 Start;public float Length;public Vector3 Facing;public TrackPlay Play; /* v28: the Race maker route it is (null: none) */public RmLoop Own; /* v28: the closed track it is on (null: the streets) */public RmRules R; /* what it is run under (null: as the settings say) */
+  public string Name="";public RmKind Kind;public Vector3[] Cp=new Vector3[0];public int Laps=1;public Vector3 Start;public float Length;public Vector3 Facing;public TrackPlay Play; /* v28: the Race maker route it is (null: none) */public RmLoop Own; /* v28: the closed track it is on (null: the streets) */public bool Pro; /* v32: closed streets with curbs and barriers */public RmCup Offer; /* v32: the tournament that begins here (null: none) */public RmRules R; /* what it is run under (null: as the settings say) */
   public bool Loop{get{return Kind==RmKind.Circuit||Kind==RmKind.Tag||Kind==RmKind.Knock||Kind==RmKind.Cross;}} // it goes round, Laps times
   public bool Open{get{return Kind==RmKind.Tag||Arena;}} // no line: nobody has to be anywhere in particular
   public bool Arena{get{return Kind>=RmKind.Flag&&Kind<=RmKind.Frenzy;}} // v27: a few blocks and a clock (RacerModeArenaRules.cs)

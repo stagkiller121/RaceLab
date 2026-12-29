@@ -75,7 +75,7 @@ namespace CitiesStreetRacing {
   RmCuts cuts;readonly int[] cutAsked=new int[16],cutHits=new int[16];readonly float[] cutLook=new float[32];readonly bool[] cutFree=new bool[32];Func<int,bool> cutOpen;int cutErrors;bool cutTold,cutBroke,cutSaid;
   // A cut somebody was seen to take: it stays on the map until the game is closed (the last 40).
   static readonly List<Vector3[]> cutSeen=new List<Vector3[]>();internal static void CutsUnload(){cutSeen.Clear();} // (another city)
-  bool CutsHere{get{return CutsOn&&race!=null&&!race.Free&&raceLine!=null&&current!=null&&current.Own==null&&current.Kind!=RmKind.Hunt&&!current.Open&&current.Kind!=RmKind.Cones&&field.Count>0;}}
+  bool CutsHere{get{return CutsOn&&race!=null&&!race.Free&&raceLine!=null&&current!=null&&current.Own==null&&!current.Pro&&current.Kind!=RmKind.Hunt&&!current.Open&&current.Kind!=RmKind.Cones&&field.Count>0;}}
   void CutsFail(Exception ex){CutsStop();cutBroke=true;if(cutErrors++<5)Debug.LogWarning("[RaceLab] Racer mode, shortcuts: "+ex);try{for(int k=0;k<field.Count;k++){RmPilot p=field[k].Pilot;if(p!=null&&p.L!=null&&p.L.CutFrom!=null)p.Swap(p.L.CutFrom,RmCuts.RoadAlong(p));}}catch(Exception){}}
   partial void OnRace_Cuts(){try{BrainRace();}catch(Exception ex){BrainFail("before the race",ex);}CutsStop();cutTold=cutBroke=cutSaid=false;TrailDrop();Array.Clear(cutAsked,0,cutAsked.Length);Array.Clear(cutHits,0,cutHits.Length);for(int i=0;i<cutLook.Length;i++)cutLook[i]=-99f;}
   void CutsStop(){if(cuts!=null)cuts.Stop();cuts=null;}

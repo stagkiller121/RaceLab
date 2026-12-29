@@ -6,14 +6,14 @@ using UnityEngine;
 namespace CitiesStreetRacing {
  // v22: what a car looks like beyond its paint. One number for each line of Rows, so that copying, comparing, cleaning and saving
  // go over the table and a new line can't be forgotten in any of them. Saved as "name:value;..." with only what isn't as it comes.
- public enum Lk {Wrap,Coat,Design,Second,Number,Round,Tint,TintHue,H0,S0,V0,H1,S1,V1,H2,S2,V2,H3,S3,V3,Head,HeadSat,Glow,GlowHue,GlowRate,Smoke,Horn,Wing,Bonnet,Front,Sides,Roof,Wheels,Pipes,Nose,Tail,Arches,Under,KitIs,KitH,KitS,KitV,RimIs,RimH,RimS,RimV,BodyIs,Shift,Sit=Shift+RmKitBook.Kinds*RmKitBook.Ways,Count=Sit+RmKitBook.Kinds} // (v25: four more kinds of parts, and from Shift on where each kind sits: RmKitBook.cs)
+ public enum Lk {Wrap,Coat,Design,Second,Number,Round,Tint,TintHue,H0,S0,V0,H1,S1,V1,H2,S2,V2,H3,S3,V3,Head,HeadSat,Glow,GlowHue,GlowRate,Smoke,Horn,Wing,Bonnet,Front,Sides,Roof,Wheels,Pipes,Nose,Tail,Arches,Under,KitIs,KitH,KitS,KitV,RimIs,RimH,RimS,RimV,BodyIs,Spin,SpinIs,SpinH,SpinS,SpinV,Shift,Sit=Shift+RmKitBook.Kinds*RmKitBook.Ways,Count=Sit+RmKitBook.Kinds} // (v25: four more kinds of parts, and from Shift on where each kind sits: RmKitBook.cs)
  public sealed class RmLook {
   struct Row {public string Name;public float Lo,Hi,Def;public bool Whole;public Row(string n,float lo,float hi,float def,bool whole){Name=n;Lo=lo;Hi=hi;Def=def;Whole=whole;}}
   static Row I(string n,int hi,int def=0,int lo=0){return new Row(n,lo,hi,def,true);}static Row F(string n,float def){return new Row(n,0f,1f,def,false);}
   static readonly Row[] Rows=Shifted(new[]{I("wrap",1),I("coat",4),I("design",17),I("second",17),I("number",999,-1,-1),I("round",3),I("tint",5),F("tinthue",0f),
    F("h0",.6f),F("s0",.8f),F("v0",.7f),F("h1",0f),F("s1",0f),F("v1",.95f),F("h2",.08f),F("s2",.95f),F("v2",1f),F("h3",0f),F("s3",0f),F("v3",.05f),
    F("head",.6f),F("headsat",0f),I("glow",6),F("glowhue",.85f),F("glowrate",.5f),I("smoke",2),I("horn",7),
-   I("wing",RmKitBook.Most(0)),I("bonnet",RmKitBook.Most(1)),I("front",RmKitBook.Most(2)),I("sides",RmKitBook.Most(3)),I("roof",RmKitBook.Most(4)),I("wheels",RmKitBook.Most(5)),I("pipes",RmKitBook.Most(6)),I("nose",RmKitBook.Most(7)),I("tail",RmKitBook.Most(8)),I("arches",RmKitBook.Most(9)),I("under",RmKitBook.Most(10)),I("kitis",2),F("kith",0f),F("kits",0f),F("kitv",.1f),I("rimis",3),F("rimh",.12f),F("rims",.6f),F("rimv",.8f),I("bodyis",2)});
+   I("wing",RmKitBook.Most(0)),I("bonnet",RmKitBook.Most(1)),I("front",RmKitBook.Most(2)),I("sides",RmKitBook.Most(3)),I("roof",RmKitBook.Most(4)),I("wheels",RmKitBook.Most(5)),I("pipes",RmKitBook.Most(6)),I("nose",RmKitBook.Most(7)),I("tail",RmKitBook.Most(8)),I("arches",RmKitBook.Most(9)),I("under",RmKitBook.Most(10)),I("kitis",2),F("kith",0f),F("kits",0f),F("kitv",.1f),I("rimis",3),F("rimh",.12f),F("rims",.6f),F("rimv",.8f),I("bodyis",2),I("spin",RmSpin.Most),I("spinis",3),F("spinh",.12f),F("spins",.6f),F("spinv",.85f)});
   static Row[] Shifted(Row[] r){List<Row> l=new List<Row>(r);for(int k=0;k<RmKitBook.Kinds;k++)for(int w=0;w<RmKitBook.Ways;w++)l.Add(new Row(RmKitBook.KindKeys[k]+"-"+RmKitBook.WayKeys[w],-1f,1f,0f,false));for(int k=0;k<RmKitBook.Kinds;k++)l.Add(new Row(RmKitBook.KindKeys[k]+"-sit",0f,2f,0f,true));return l.ToArray();} // (v26: and how it sits there)
   public const int KitFrom=(int)Lk.Wing,Kits=RmKitBook.Kinds;
   public readonly float[] V=new float[(int)Lk.Count];public string Plate="",Door=""; // Plate: on the number plates; Door: a name over the windows
@@ -25,7 +25,7 @@ namespace CitiesStreetRacing {
   public bool Same(RmLook o){if(o==null||o.Plate!=Plate||o.Door!=Door)return false;for(int i=0;i<V.Length;i++)if(V[i]!=o.V[i])return false;return true;}
   public bool Plain{get{return Same(none);}}static readonly RmLook none=new RmLook();
   public bool Skin{get{return V[0]>0f||At(Lk.Design)>0||At(Lk.Second)>0||At(Lk.Number)>=0||At(Lk.Tint)>0||Plate.Length>0||Door.Length>0;}}
-  public bool Kit{get{for(int i=0;i<Kits;i++)if(V[KitFrom+i]>0f)return true;return false;}}
+  public bool Kit{get{if(V[(int)Lk.Spin]>0f)return true;for(int i=0;i<Kits;i++)if(V[KitFrom+i]>0f)return true;return false;}}
   public Color Col(int k){int i=(int)Lk.H0+k*3;return Color.HSVToRGB(V[i],V[i+1],V[i+2]);}
   // A number of its own for what is drawn into the picture (everything but the four colours, lights, horn and parts): the same look, the same picture. No text is made: it is asked for every car in every frame.
   public int Drawn(){unchecked{int h=17;bool win=At(Lk.Tint)>0;for(int i=0;i<=(int)Lk.TintHue;i++)h=h*486187739+(i==(int)Lk.TintHue&&!win?0:(int)(V[i]*10000f+(V[i]<0f?-.5f:.5f)));h=Mix(h,Plate);return Mix(h*31+7,Door);}}

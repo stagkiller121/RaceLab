@@ -8,20 +8,30 @@ namespace CitiesStreetRacing {
 
  // ---- 3: drops and dirt on the lens ---- X, Y: on the picture, 0-1 (Y up); R: of the picture's height.
  public sealed class RmDrops {
-  public struct D {public float X,Y,R,U,V,Age,Life,Seed;public bool Dirt;}
+  public struct D {public float X,Y,R,U,V,Age,Life,Seed;public bool Dirt,Snow;public float Left;} // v30. Snow: a flake; Left: how far it has run since its last bead
+  // v30: what a drop that runs leaves behind it, as in the player's video: small beads in a line, gone within two seconds.
+  public struct Bead {public float X,Y,R,Age;}public const int MostBeads=260;public const float BeadLife=1.9f;public readonly Bead[] Beads=new Bead[MostBeads];public int BeadN;
+  void Trail(ref D d){Bead b=new Bead{X=d.X+(F()-.5f)*d.R*.25f,Y=d.Y+d.R*.7f,R=d.R*(.16f+.16f*F())};int at=BeadN;if(BeadN<MostBeads)BeadN++;else{at=0;for(int i=1;i<BeadN;i++)if(Beads[i].Age>Beads[at].Age)at=i;}Beads[at]=b;}
   public const int Most=110;public readonly D[] All=new D[Most];public int N;float owe,oweDirt;readonly System.Random r;
   public RmDrops(int seed){r=new System.Random(seed);}
   float F(){return (float)r.NextDouble();}
-  void Add(bool dirt){D d=new D{X=F(),Y=F(),Dirt=dirt,Seed=F(),R=dirt?.004f+.016f*F()*F():.006f+.022f*F()*F(),Life=dirt?9f+9f*F():1.6f+3.4f*F()};if(dirt)d.Y*=d.Y;int at=N;if(N<Most)N++;else{at=0;for(int i=1;i<N;i++)if(All[i].Age/All[i].Life>All[at].Age/All[at].Life)at=i;}All[at]=d;}
+  void Add(bool dirt,bool snow=false){D d=new D{X=F(),Y=F(),Dirt=dirt,Snow=snow,Seed=F(),R=dirt?.006f+.018f*F()*F()+(F()<.16f?.022f+.03f*F():0f):snow?.007f+.02f*F()*F():.006f+.022f*F()*F(),Life=dirt?9f+9f*F():snow?2.6f+2.6f*F():1.6f+3.4f*F()};if(dirt)d.Y*=d.Y;int at=N;if(N<Most)N++;else{at=0;for(int i=1;i<N;i++)if(All[i].Age/All[i].Life>All[at].Age/All[at].Life)at=i;}All[at]=d;}
   // rain: 0-1 on the lens now; speed: m/s; dirt: how much is thrown up (0-1).
-  public void Step(float dt,float rain,float speed,float dirt){if(!(dt>0f)||dt>.5f)return;rain=Mathf.Clamp01(rain);dirt=Mathf.Clamp01(dirt);owe+=rain<.03f?0f:rain*(9f+Math.Min(speed,60f)*.55f)*dt;oweDirt+=dirt*7f*dt;for(int k=0;k<8&&owe>=1f;k++){owe-=1f;Add(false);}for(int k=0;k<4&&oweDirt>=1f;k++){oweDirt-=1f;Add(true);}owe=Math.Min(owe,2f);oweDirt=Math.Min(oweDirt,2f);
+  float oweSnow;
+  public void Step(float dt,float rain,float speed,float dirt,float snow=0f){if(!RmMath.Ok(rain))rain=0f;if(!RmMath.Ok(speed))speed=0f;if(!RmMath.Ok(dirt))dirt=0f;if(!RmMath.Ok(snow))snow=0f;if(!(dt>0f)||dt>.5f)return;rain=Mathf.Clamp01(rain);dirt=Mathf.Clamp01(dirt);owe+=rain<.03f?0f:rain*(9f+Math.Min(speed,60f)*.55f)*dt;oweDirt+=dirt*7f*dt;for(int k=0;k<8&&owe>=1f;k++){owe-=1f;Add(false);}for(int k=0;k<4&&oweDirt>=1f;k++){oweDirt-=1f;Add(true);}snow=Mathf.Clamp01(snow);oweSnow=Math.Min(oweSnow+(snow<.03f?0f:snow*(6f+Math.Min(speed,60f)*.35f)*dt),6f);for(int k=0;k<6&&oweSnow>=1f;k++){oweSnow-=1f;Add(false,true);}
+   for(int i=BeadN-1;i>=0;i--){Beads[i].Age+=dt;if(Beads[i].Age>=BeadLife)Beads[i]=Beads[--BeadN];}owe=Math.Min(owe,2f);oweDirt=Math.Min(oweDirt,2f);
    float wind=Mathf.Clamp01((speed-12f)/40f);for(int i=N-1;i>=0;i--){D d=All[i];d.Age+=d.Dirt?dt*(1f+7f*rain):dt; /* (rain washes the dirt off) */
-    if(!d.Dirt){float heavy=Mathf.Clamp01((d.R-.012f)/.014f),x=d.X-.5f,y=d.Y-.5f;float want=-.05f-.3f*heavy;d.V=Mathf.MoveTowards(d.V,Mathf.Lerp(want,y*1.2f+.12f,wind)*(heavy>0f||wind>.2f?1f:.15f),dt*.7f);d.U=Mathf.MoveTowards(d.U,x*1.5f*wind+Mathf.Sin(d.Age*5f+d.Seed*20f)*.02f*heavy,dt*.9f);d.X+=d.U*dt;d.Y+=d.V*dt;}
+    if(d.Snow){d.X+=(d.X-.5f)*wind*.1f*dt;d.Y-=(.004f+.03f*(d.Age/d.Life))*(1f-wind)*dt;if(d.Age>=d.Life&&d.Seed<.4f){d.Snow=false;d.Age=0f;d.R*=.62f;d.Life=1.4f+F();d.U=d.V=0f;}} /* (it melts, and some of it runs) */
+    else if(d.Dirt){if(d.R>.026f)d.Y-=.006f*(1f+2.5f*rain)*dt;} /* (the big ones slide) */
+    else{float heavy=Mathf.Clamp01((d.R-.012f)/.014f),x=d.X-.5f,y=d.Y-.5f;float halt=.3f+.7f*Mathf.Clamp01(Mathf.Sin(d.Age*3.1f+d.Seed*40f)*2f+.6f),want=(-.05f-.42f*heavy)*halt;d.V=Mathf.MoveTowards(d.V,Mathf.Lerp(want,y*1.2f+.12f,wind)*(heavy>0f||wind>.2f?1f:.15f),dt*.7f);d.U=Mathf.MoveTowards(d.U,x*1.5f*wind+Mathf.Sin(d.Age*5f+d.Seed*20f)*.02f*heavy,dt*.9f);d.X+=d.U*dt;d.Y+=d.V*dt;if(heavy>.15f&&d.V<-.05f&&(d.Left-=d.V*-1f*dt)<=-.013f){d.Left=0f;Trail(ref d);}}
     if(d.Age>=d.Life||d.X<-.05f||d.X>1.05f||d.Y<-.05f||d.Y>1.05f){All[i]=All[--N];continue;}All[i]=d;}}
   // How much of one is there: it comes at once, and goes slowly.
   public static float Shown(D d){float t=d.Age/d.Life;return Mathf.Clamp01(d.Age*9f)*Mathf.Clamp01((1f-t)*(d.Dirt?2f:3.5f));}
-  public void Clear(){N=0;owe=oweDirt=0f;}
+  public void Clear(){N=BeadN=0;owe=oweDirt=oweSnow=0f;}
  }
+
+ // ---- v30: cracks at the edge of the picture ---- damage: 0-1
+ public static class RmCracks {public static float Of(float damage){return damage>.3f&&damage<=1.01f?.35f+.65f*Mathf.Clamp01((damage-.3f)/.55f):0f;}}
 
  // ---- 7: hot air ----
  public static class RmHeat {

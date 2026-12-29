@@ -12,8 +12,8 @@ namespace CitiesStreetRacing {
  // Every setting lives in the in-game panel (v9: one place per option); this page only points there.
  public void OnSettingsUI(UIHelperBase helper){UIHelperBase g=helper.AddGroup(Plat.Keys("All RaceLab settings are in its panel in a city: the RaceLab button at the top of the screen, Ctrl+Shift+X or Alt+X (Ctrl+Shift+R: the RaceWay Lab)"));
   g.AddButton("Open the RaceLab panel",delegate{if(Street.Active)StreetControls.Open=true;});try{StreetControls.TopOptions(helper);}catch(Exception ex){Debug.LogWarning("[RaceLab] Options page: "+ex.Message);}}
-  public void OnEnabled(){Plat.Init();CrashRecorder.Start();} // the crash recorder ("black box", CrashRecorder.cs): records from the moment RaceLab is on
-  public void OnDisabled(){try{GaragePrefab.Unhook();}catch(Exception){} /* (no garage in the cities loaded from now on) */CrashRecorder.Stop("RaceLab disabled");}
+  public void OnEnabled(){Plat.Init();CrashRecorder.Start();try{JoinShow.Begin();MpShow.Begin();MpSetup.Begin();}catch(Exception ex){Debug.LogWarning("[RaceLab] Joining servers: "+ex.Message);} /* (v33) */} // the crash recorder ("black box", CrashRecorder.cs): records from the moment RaceLab is on
+  public void OnDisabled(){try{MpSetup.End();MpShow.End();JoinShow.End();}catch(Exception ex){Debug.LogWarning("[RaceLab] Joining servers: "+ex.Message);}try{GaragePrefab.Unhook();}catch(Exception){} /* (no garage in the cities loaded from now on) */CrashRecorder.Stop("RaceLab disabled");}
   public string Name { get { return "RaceLab"; } }
   public string Description { get { return "Street racing and Race Day in one: illegal street racing (meets real people walk to, police pursuits), legal street racing (the Race maker, rally on dirt roads), racer mode, to drive through your own city yourself (Ctrl+Shift+D), and the RaceWay Lab for Race Day stadiums (the racing engine, the RaceLab Test, car classes, custom cars, leagues across stadiums, race director, drag and dirt racing). Ctrl+Shift+X (Mac: Cmd+Shift+X). Windows, macOS and Linux. Requires Harmony."; } }
  }
@@ -31,7 +31,7 @@ namespace CitiesStreetRacing {
   }
   // Each step for itself: whatever goes wrong in one, the hooks come off and the panels go.
   public override void OnLevelUnloading() { CrashRecorder.Step("city unloading");if(TwoCopies.Down)return;
-   try{foreach(Action a in new Action[]{()=>{SimGuard.Still("city closing");},()=>{PlayerLife.Unload();},()=>{RacerMode.CityCloses();},()=>{TrackMemory.Clear();},()=>{raceLab.OnLevelUnloading();},()=>{MeetCrowd.Clear(true);},()=>{TrackDays.Clear();},()=>{RaceWay.Clear();},()=>{League.Clear();},()=>{RoutePreview.Clear();},()=>{ShortcutWork.Clear();},()=>{RacerKits.Clear();},()=>{RaceEditor.Open=false;if(RaceEditor.Mode!=EditMode.None)RaceEditor.Cancel();},()=>{Street.Clear();},()=>{Street.Active=false;Pursuits.Active=false;RoadDrama.CrashEngine.Enabled=false;RacerMode.CutsUnload();},()=>{Pursuits.Clear();},()=>{Pursuits.ResetCity();},()=>{Tracks.Clear();},()=>{RoadDrama.CrashEngine.Clear();}})Part("city closing",a);}
+   try{foreach(Action a in new Action[]{()=>{SimGuard.Still("city closing");},()=>{PlayerLife.Unload();},()=>{RacerMode.CityCloses();},()=>{TrackMemory.Clear();RoadRound.Clear();},()=>{raceLab.OnLevelUnloading();},()=>{MeetCrowd.Clear(true);},()=>{TrackDays.Clear();},()=>{RaceWay.Clear();},()=>{League.Clear();},()=>{RoutePreview.Clear();},()=>{ShortcutWork.Clear();},()=>{RacerKits.Clear();},()=>{RaceEditor.Open=false;if(RaceEditor.Mode!=EditMode.None)RaceEditor.Cancel();},()=>{Street.Clear();},()=>{Street.Active=false;Pursuits.Active=false;RoadDrama.CrashEngine.Enabled=false;RacerMode.CutsUnload();},()=>{Pursuits.Clear();},()=>{Pursuits.ResetCity();},()=>{Tracks.Clear();},()=>{RoadDrama.CrashEngine.Clear();}})Part("city closing",a);}
    finally{League.Pending=Tracks.Pending=Street.Pending=null;Street.Active=false;Pursuits.Active=false;RoadDrama.CrashEngine.Enabled=false;if(host!=null)UnityEngine.Object.Destroy(host);if(harmony!=null)harmony.UnpatchAll("local.cities.streetracing");} }
   // One that only makes things nicer: without it the rest still works.
   internal static void Part(string name,Action a){try{a();}catch(Exception ex){CrashRecorder.Step("left out, "+name+": "+ex.Message);Debug.LogError("[RaceLab] "+name+": "+ex);}}
@@ -43,7 +43,7 @@ namespace CitiesStreetRacing {
   public override void OnBeforeSimulationFrame() {
    SimGuard.Mine();long now=Stopwatch.GetTimestamp(); float dt=last==0 ? 0 : (float)((double)(now-last)/Stopwatch.Frequency); last=now;
    if(!Pursuits.Active || SimulationManager.instance.SimulationPaused) return;
-   long timing=CityDrama.Metrics.Begin();try { Street.Tick(Math.Min(dt,.1f));Pursuits.Tick(Math.Min(dt,.1f)); } catch(Exception ex) { Debug.LogError("[StreetRacing] Tick "+ex); }finally {CityDrama.Metrics.End(timing);}
+   long timing=CityDrama.Metrics.Begin();try { Street.Tick(Math.Min(dt,.1f));Pursuits.Tick(Math.Min(dt,.1f));RoadRound.Look(Pursuits.Clock); } catch(Exception ex) { Debug.LogError("[StreetRacing] Tick "+ex); }finally {CityDrama.Metrics.End(timing);}
   }
  }
  public enum ChaseResult { Continue,Arrest,Escape }
@@ -81,6 +81,7 @@ namespace CitiesStreetRacing {
    h.CreateReversePatcher(typeof(CarAI).GetMethod("SimulationStep",sig),new HarmonyMethod(typeof(Pursuits).GetMethod("BasePatrolStep"))).Patch();
    Type[] human={typeof(ushort),typeof(CitizenInstance).MakeByRefType(),typeof(CitizenInstance.Frame).MakeByRefType(),typeof(bool)};h.Patch(typeof(ResidentAI).GetMethod("SimulationStep",human),prefix:new HarmonyMethod(typeof(Pursuits).GetMethod("FootStep")));
    h.Patch(typeof(ResidentAI).GetMethod("SimulationStep",human),prefix:new HarmonyMethod(typeof(MeetCrowd).GetMethod("Walk"))); // v12: people walking to a race meet
+   h.Patch(typeof(ResidentAI).GetMethod("SetRenderParameters",BindingFlags.Public|BindingFlags.Instance|BindingFlags.DeclaredOnly),prefix:new HarmonyMethod(typeof(MeetCrowd).GetMethod("Draw"))); // v32: the crowd of a professional race cheers
    h.Patch(typeof(PoliceCarAI).GetMethod("SimulationStep",sig),prefix:new HarmonyMethod(typeof(Pursuits).GetMethod("PoliceStep")));
    h.Patch(typeof(PoliceCopterAI).GetMethod("SimulationStep",sig),prefix:new HarmonyMethod(typeof(Pursuits).GetMethod("CopterStep"))); // v11: the pursuit flies a real police helicopter (PoliceV6.cs)
    h.Patch(typeof(RaceCarAI).GetMethod("SimulationStep",sig),prefix:new HarmonyMethod(typeof(RaceWay).GetMethod("CarStep"))); // v12: Race Day cars on the racing engine (RaceWay.cs)

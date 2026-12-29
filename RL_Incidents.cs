@@ -14,6 +14,7 @@ namespace CitiesRaceLab {
  public static class IncidentRules {
   public static float Interval(float rate,float uniform) {return rate<=0 ? float.PositiveInfinity : (float)(-Math.Log(Math.Max(.00001,Math.Min(.99999,uniform)))*60/rate);}
   public static bool Ready(bool police,bool medical,bool fire) {return police && medical && fire;}
+  public static bool Walks(float distance,float height) {return distance<=80 && Math.Abs(height)<8;}
   public static bool Arrived(float distance,float height) {return distance<=32 && Math.Abs(height)<4;}
  }
  public static class Settings {
@@ -47,7 +48,7 @@ namespace CitiesRaceLab {
   }
  }
  internal enum Service {Police,Medical,Fire,Tow}
- internal sealed class Response {internal ushort Vehicle,Prefab;internal Service Role;internal Incident Incident;internal Vector3 Goal;internal float Arrived,NextRoute,Assigned,Work;internal bool Done;}
+ internal sealed class Response {internal ushort Vehicle,Prefab;internal Service Role;internal Incident Incident;internal Vector3 Goal;internal float Arrived,NextRoute,Assigned,Work;internal bool Done,Near;internal int Stuck;} // v34: Stuck: steps it can't go on; Near: it got no closer and does its work from there
  internal sealed class Incident {internal int ID;internal ushort Car,Prefab;internal float Start,CatchAt,CleanupAt;internal uint Patient;internal int Severity;internal bool TowDone;internal volatile bool Gone;internal bool Burning,PoliceDone,MedicalDone,FireDone;internal Vector3 Position;internal readonly Response[] Responses=new Response[4];internal readonly float[] NextDispatch=new float[4];}
  internal sealed class IncidentView {internal int ID;internal ushort Car;internal Vector3 Position;internal bool Burning,FireDone;internal string Summary;}
  public static partial class Incidents {
@@ -164,15 +165,18 @@ namespace CitiesRaceLab {
   public static bool ServiceStep(CarAI __instance,ushort vehicleID,ref Vehicle vehicleData,ref Vehicle.Frame frameData,ushort leaderID,ref Vehicle leaderData,int lodPhysics) {
    Response r;if(!Active || !leases.TryGetValue(vehicleID,out r)) return true;
    if(RoadDrama.CrashEngine.Owns(vehicleID)) return RoadDrama.CrashEngine.OwnsLocal(vehicleID) ? RoadDrama.CrashEngine.Step(vehicleID,ref vehicleData,ref frameData) : true;
-   vehicleData.m_flags |= Vehicle.Flags.Emergency2;vehicleData.m_waitCounter=0;vehicleData.m_blockCounter=0;
+   r.Stuck=vehicleData.m_blockCounter>0&&frameData.m_velocity.sqrMagnitude<.04f?Math.Min(r.Stuck+1,900):Math.Max(0,r.Stuck-2);vehicleData.m_flags |= Vehicle.Flags.Emergency2;vehicleData.m_waitCounter=0;vehicleData.m_blockCounter=(byte)Math.Min(r.Stuck,60); /* (the game takes a car away at 100; at 19 it steers round what it stands behind: RoadRound.cs) */
    Vector3 delta=frameData.m_position-r.Incident.Position;
-   if(IncidentRules.Arrived(delta.magnitude,delta.y) && (r.Goal==Vector3.zero || (frameData.m_position-r.Goal).sqrMagnitude<12*12)) {
+   if(!r.Near&&r.Stuck>30&&IncidentRules.Walks(delta.magnitude,delta.y))r.Near=true; /* v34: in the queue behind the crash: they get out and walk the rest, as real crews do */
+   if(r.Near || IncidentRules.Arrived(delta.magnitude,delta.y) && (r.Goal==Vector3.zero || (frameData.m_position-r.Goal).sqrMagnitude<12*12)) {
     if(r.Arrived==0) {r.Arrived=Clock;Debug.Log("[RaceLab] "+r.Role+" arrived incident="+r.Incident.ID+" vehicle="+vehicleID);}
     vehicleData.m_flags |= Vehicle.Flags.Stopped;frameData.m_velocity=Vector3.zero;frameData.m_blinkState=10;return false;
    }
    vehicleData.m_flags &= ~Vehicle.Flags.Stopped;
    BaseCarStep(__instance,vehicleID,ref vehicleData,ref frameData,leaderID,ref leaderData,lodPhysics);return false;
   }
+  // The crews that stand in the road at their work (RoadRound: the traffic steers round them).
+  internal static void Standing(List<CitiesStreetRacing.LaneThing> into){if(!Active)return;foreach(Response r in leases.Values){if(r.Arrived<=0||!Live(r.Vehicle,r.Prefab))continue;ref Vehicle v=ref VehicleManager.instance.m_vehicles.m_buffer[r.Vehicle];Vehicle.Frame f=v.GetLastFrameData();into.Add(CitiesStreetRacing.RoadRound.Of(f.m_position,f.m_rotation,v.Info.m_generatedInfo.m_size));}}
   static void Release(Response r) {
    leases.Remove(r.Vehicle);if(!Live(r.Vehicle,r.Prefab)) return;
    ref Vehicle v=ref VehicleManager.instance.m_vehicles.m_buffer[r.Vehicle];returns[r.Vehicle]=r.Prefab;
@@ -212,7 +216,7 @@ namespace CitiesRaceLab {
      float duration=(role==0?6:role==1?10:role==2?14:12)*CityDrama.Options.ResponseScale*(scene.Severity==2?1.4f:1);
      if(r.Arrived>0) {
       Vector3 separation=VehicleManager.instance.m_vehicles.m_buffer[r.Vehicle].GetLastFramePosition()-scene.Position;
-      if(IncidentRules.Arrived(separation.magnitude,separation.y)) r.Work+=.5f;else {r.Arrived=0;r.Work=0;r.NextRoute=0;r.Goal=Vector3.zero;}
+      if(IncidentRules.Arrived(separation.magnitude,separation.y)||r.Near&&IncidentRules.Walks(separation.magnitude,separation.y)) r.Work+=.5f;else {r.Near=false;r.Stuck=0;r.Arrived=0;r.Work=0;r.NextRoute=0;r.Goal=Vector3.zero;}
      }
      if(!r.Done && r.Work>=duration) {r.Done=true;if(role==0) scene.PoliceDone=true;else if(role==1) {scene.MedicalDone=true;Treat(scene,r);}else if(role==2) {scene.FireDone=true;scene.Burning=false;}else scene.TowDone=true;Debug.Log("[RaceLab] "+r.Role+" completed incident="+scene.ID);}
     }

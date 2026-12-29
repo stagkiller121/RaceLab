@@ -34,7 +34,12 @@ namespace CitiesStreetRacing {
   // A plate n x n for 9-slicing: corners r, shaded from top to bottom, an edge line of `line` px (rows bottom up, as textures are).
   public static Color[] Plate(int n,float r,Color top,Color bottom,Color edge,float line){Color[] px=new Color[n*n];for(int y=0;y<n;y++)for(int x=0;x<n;x++){float d=Box(x+.5f,y+.5f,n,n,r),a=Clamp(.5f-d);Color c=Color.Lerp(bottom,top,n<2?1f:y/(n-1f));
     if(edge.a>0f&&line>0f){float e=Clamp(d+line+.5f)*edge.a;float ca=c.a;c=Color.Lerp(c,new Color(edge.r,edge.g,edge.b,1f),e);c.a=Math.Max(ca,e);}c.a*=a;px[y*n+x]=c;}return px;}
+  // The same with its corners cut off instead of rounded (v31): c, how much of each.
+  public static Color[] Cut(int n,float c,Color top,Color bottom,Color edge,float line){Color[] px=new Color[n*n];float half=n*.5f;for(int y=0;y<n;y++)for(int x=0;x<n;x++){float ax=Math.Abs(x+.5f-half),ay=Math.Abs(y+.5f-half),d=Math.Max(Math.Max(ax,ay)-half,(ax+ay-(2f*half-c))*.7071f),a=Clamp(.5f-d);Color q=Color.Lerp(bottom,top,n<2?1f:y/(n-1f));
+    if(edge.a>0f&&line>0f){float e=Clamp(d+line+.5f)*edge.a;float ca=q.a;q=Color.Lerp(q,new Color(edge.r,edge.g,edge.b,1f),e);q.a=Math.Max(ca,e);}q.a*=a;px[y*n+x]=q;}return px;}
   // The soft shadow round a box: n px, the box inset by `soft`.
+  // v34: the same with nothing where the window itself lies (moved: how far the shadow lies below it): the game may draw it over the window, and everything in it was half as bright.
+  public static Color[] Ring(Color[] px,int n,int soft,int moved){for(int y=soft+moved;y<n-soft+moved&&y<n;y++)for(int x=soft;x<n-soft;x++)px[y*n+x].a=0f;return px;} // (rows from below)
   public static Color[] Shadow(int n,float r,float soft,float most){Color[] px=new Color[n*n];for(int y=0;y<n;y++)for(int x=0;x<n;x++){float d=Box(x+.5f-soft,y+.5f-soft,n-2f*soft,n-2f*soft,r),k=Clamp(1f-d/soft);px[y*n+x]=new Color(0f,0f,0f,most*k*k);}return px;}
   // An icon, white with its cover in alpha, px x px (rows bottom up).
   public static Color[] Icon(int which,int px,float stroke=1.15f){float[] a=new float[px*px];float k=px/24f;stroke=Math.Max(stroke,.62f/k); /* never thinner than a pixel and a quarter */

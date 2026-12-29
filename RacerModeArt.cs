@@ -65,10 +65,10 @@ namespace CitiesStreetRacing {
   const int Kinds=9;static readonly Texture2D[] made=new Texture2D[Kinds];static readonly Color32[][] ready=new Color32[Kinds][];static readonly int[] wide=new int[Kinds],high=new int[Kinds];static readonly object gate=new object();static int turn;static bool asked;static volatile string trouble;
   public static Texture2D Get(RmPic p){return made[(int)p];}
   // The numbers take a second or so to work out, on a thread of their own (nothing in Work and Px asks Unity for anything); what is ready becomes a texture here.
-  internal static void Tick(){if(!asked){asked=true;int mine;lock(gate)mine=++turn;new System.Threading.Thread(()=>Work(mine)){IsBackground=true,Priority=System.Threading.ThreadPriority.BelowNormal,Name="RaceLab pictures"}.Start();return;}if(trouble!=null){Debug.LogWarning("[RaceLab] Racer mode's pictures: "+trouble);trouble=null;}
+  internal static void Tick(){RmNeon.Tick();if(!asked){asked=true;int mine;lock(gate)mine=++turn;new System.Threading.Thread(()=>Work(mine)){IsBackground=true,Priority=System.Threading.ThreadPriority.BelowNormal,Name="RaceLab pictures"}.Start();return;}if(trouble!=null){Debug.LogWarning("[RaceLab] Racer mode's pictures: "+trouble);trouble=null;}
    for(int k=0;k<Kinds;k++){Color32[] px;lock(gate){px=ready[k];ready[k]=null;}if(px==null)continue;bool mips=(RmPic)k==RmPic.Dial||(RmPic)k==RmPic.Ring;Texture2D t=new Texture2D(wide[k],high[k],TextureFormat.RGBA32,mips){wrapMode=TextureWrapMode.Clamp,filterMode=mips?FilterMode.Trilinear:FilterMode.Bilinear,hideFlags=HideFlags.HideAndDontSave};made[k]=t;t.SetPixels32(px);t.Apply(mips,true);return;}}
   static void Work(int mine){try{for(int k=0;k<Kinds;k++){int w,h;Color32[] px=Px((RmPic)k,out w,out h);lock(gate){if(mine!=turn)return;ready[k]=px;wide[k]=w;high[k]=h;}}}catch(Exception ex){trouble=ex.Message;}}
-  internal static void Free(){lock(gate){turn++;for(int i=0;i<Kinds;i++)ready[i]=null;}asked=false;for(int i=0;i<Kinds;i++){if(made[i]!=null)UnityEngine.Object.Destroy(made[i]);made[i]=null;}}
+  internal static void Free(){RmNeon.Free();lock(gate){turn++;for(int i=0;i<Kinds;i++)ready[i]=null;}asked=false;for(int i=0;i<Kinds;i++){if(made[i]!=null)UnityEngine.Object.Destroy(made[i]);made[i]=null;}}
   static byte B(float v){return (byte)(Mathf.Clamp01(v)*255f+.5f);}static Color32 White(float a){return new Color32(255,255,255,B(a));}
   static float Ang(float x,float y){return Mathf.Atan2(x,y)*Mathf.Rad2Deg;} // 0 up, clockwise
   public static Color32[] Px(RmPic p,out int w,out int h){Color32[] o;switch(p){

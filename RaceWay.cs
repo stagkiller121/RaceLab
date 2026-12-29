@@ -55,6 +55,7 @@ namespace CitiesStreetRacing {
    if(em.m_eventRoutes.m_buffer[r].m_pitGarageCount<=0){why="The venue has no pit garage on its track: the Race Day expansion sends no cars without one.";return false;}
    ushort cur=b.m_eventIndex;if(cur!=0&&cur<em.m_events.m_size&&(em.m_events.m_buffer[cur].m_flags&EventData.Flags.Created)!=0&&!em.m_events.m_buffer[cur].IsComplete){why="An event is still on at the venue (or clearing up after one).";Busy=true;return false;}
    EventInfo info=MotorRace();RaceEventAI ai=info!=null?info.m_eventAI as RaceEventAI:null;if(ai==null){why="No motor race event is loaded (the Race Day expansion).";return false;}
+   if(Mp.On){why="Not while others are in the city: an event would only be on here.";return false;}
    ushort ev;if(!em.CreateEvent(out ev,venue,info)){why="The game couldn't create the event (too many events?).";Busy=true;return false;}
    ref EventData e=ref em.m_events.m_buffer[ev];e.m_startFrame=SimulationManager.instance.m_currentFrameIndex+2;e.m_ticketPrice=0;e.m_color=em.m_eventRoutes.m_buffer[r].m_color;
    e.m_raceEventData.m_scheduleID=0;e.m_raceEventData.m_lapCount=Mathf.Clamp(laps,1,10);e.m_raceEventData.m_tier=0;

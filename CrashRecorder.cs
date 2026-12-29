@@ -132,7 +132,7 @@ namespace CitiesStreetRacing {
    b.AppendLine("game " + version); b.AppendLine("RaceLab " + RaceLabBuild()); b.AppendLine("system " + system); b.AppendLine(Memory());
    lock (mods) { b.AppendLine(mods.Count + " mods enabled:"); foreach (string m in mods) b.AppendLine("  " + m); }
    lock (gate) File.WriteAllText(P("session.txt"), b.ToString()); }
-  public const string Release = "v29"; static string built = ""; // (the game loads mods from memory: the file's date comes from the mod's folder, ListMods)
+  public const string Release = "v36"; static string built = ""; // (the game loads mods from memory: the file's date comes from the mod's folder, ListMods)
   static string RaceLabBuild() { return Release + built; }
 
   // ---- the report, at the next start ----

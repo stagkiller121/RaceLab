@@ -36,7 +36,7 @@ namespace CitiesStreetRacing {
   public static readonly string[] Designs={"None","Twin stripes","Side sweep","Sill line","Wide stripe","Offset stripe","Two-tone","Dark roof","Bonnet and roof","Slashes","Zigzag","Flames","Chequers","Wind lines","Hexagons","Camouflage","Splashes","Fade"};
   public static readonly string[] Coats={"Gloss","Satin","Matte","Pearl","Mirror"},Tints={"As it is","Light","Medium","Dark","Black","Mirror"},Rounds={"On a disc","On a square","Alone","With an edge"};
   // How dull each coat is (the blue of the game's _XYSMap: under 52 it would be a window).
-  static readonly byte[] dull={90,178,250,90,54};
+  static readonly byte[] dull={90,178,250,90,54};public static byte DullOf(int coat){return dull[coat<0||coat>=dull.Length?0:coat];}
   static float Box(float u,float v,float w,float h,float round){float x=Math.Abs(u)-w+round,y=Math.Abs(v)-h+round;return round-(x>0f&&y>0f?Mathf.Sqrt(x*x+y*y):Math.Max(x,y));} // metres inside a box with round corners
   // The number n, hh high and in the middle of u, v: 0..1 of ink; fat: with this much more round it.
   static float Digits(int n,float u,float v,float hh,bool fat){int many=n>99?3:n>9?2:1;float ww=hh*.58f,step=hh*.72f,tot=step*(many-1)+ww,lu=u+tot*.5f;if(!fat){int which=(int)(lu/step);if(lu<0f||which>=many)return 0f;for(int t=many-1;t>which;t--)n/=10;float x=(lu-which*step)/ww;return x>1f||Math.Abs(v)>hh*.5f?0f:SkinType.Ink((char)('0'+n%10),x,v/hh+.5f);}float most=0f,e=hh*.055f;for(int i=0;i<8;i++){float a=i*.7853982f;most=Math.Max(most,Digits(n,u+e*Mathf.Cos(a),v+e*Mathf.Sin(a),hh,false));}return Math.Max(most,Digits(n,u,v,hh,false));}

@@ -24,7 +24,7 @@ namespace CitiesStreetRacing {
  public sealed class PlayerSave:SerializableDataExtensionBase {
   const string Key="StreetRacing.Player.v1";
   public override void OnSaveData(){if(TwoCopies.Down)return;try{byte[] b=PlayerLife.Kept();if(b!=null)serializableDataManager.SaveData(Key,b);} /* (none: what the save had, even something that can't be read, stays as it is) */catch(Exception ex){Debug.LogError("[RaceLab] The player's citizen, saving: "+ex);}}
-  public override void OnLoadData(){try{PlayerLife.Pending=serializableDataManager.LoadData(Key);}catch(Exception ex){PlayerLife.Pending=null;Debug.LogError("[RaceLab] The player's citizen, loading: "+ex);}}
+  public override void OnLoadData(){PlayerLife.Pending=null;if(Mp.Coming)return; /* (v35: the citizen in it is the host's) */try{PlayerLife.Pending=serializableDataManager.LoadData(Key);}catch(Exception ex){PlayerLife.Pending=null;Debug.LogError("[RaceLab] The player's citizen, loading: "+ex);}}
  }
 
  public sealed partial class PlayerLife:MonoBehaviour {
