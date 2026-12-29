@@ -9,7 +9,8 @@ namespace CitiesStreetRacing {
   public float T,Dt,Feel=1f;public int Mode;public bool Calm,Pad;                             // Mode: 0 everything, 1 only the most needed, 2 nothing; Calm: nothing jumps or blinks
   public RmCar Car;public bool Mph,Ready;public Color Hue=Color.white;public string Power="";       // Ready: the special move can be used
   public bool Race;public string Place="",Of="",Lap="",Checks="",Clock="",Extra="";public Color PlaceC=Color.white;public float Part; // Part: how much of the race is done; Extra: a line of whoever runs this race (time left, who is out next), set when it changes: under the lap and the checkpoints
-  public int Rows,Own=-1;public readonly string[] Pos=new string[8],Name=new string[8],Gap=new string[8];public readonly Color[] RowC=new Color[8];
+  public int Rows,Own=-1;public readonly string[] Pos=new string[8],Name=new string[8],Gap=new string[8];public readonly Color[] RowC=new Color[8];public readonly int[] Known={-1,-1,-1,-1,-1,-1,-1,-1}; // Known: what each is known for (RmNeon.Icon)
+ 
   public bool Point;public float Deg;public string Far="";public Color PointC=Color.white;public bool Mark;public Vector2 MarkAt;public float MarkA;
   public bool Chased;public int Level;public string Units="";public float Losing,Held;public string Call="",Other="";
   public bool Wrong;public int Lamps=-1;public string Combo="";
@@ -22,11 +23,11 @@ namespace CitiesStreetRacing {
   float needle=-135f,turn,turnAt;Rect safe;float S;
   static readonly Color Gold=new Color(1f,.83f,.28f),Dim=new Color(.7f,.75f,.82f),Good=new Color(.29f,.87f,.5f),Bad=new Color(.96f,.325f,.31f),Blue=new Color(.36f,.66f,1f),Pale=new Color(.55f,.92f,1f),None=new Color(0f,0f,0f,0f);
   static Color A(Color c,float a){c.a=a;return c;}
-  public void Draw(RmHudView v){float W=RmDraw.W,H=RmDraw.H;S=RmDraw.K;safe=RmHudMath.Safe(W,H);
+  public void Draw(RmHudView v){float W=RmDraw.W,H=RmDraw.H;S=RmDraw.K;safe=RmHudMath.Safe(W,H);bool art=RmNeon.On;if(art)Lively(v);
    if(v.Mode<2){Edges(v);if(v.Mark&&!v.Panel)Mark(v);
-    if(v.Car!=null)Cluster(v);if(v.Mode==0&&v.MapOn)Map(v);
-    if(v.Race&&!v.Panel)Race(v);else if(v.Extra.Length>0&&!v.Panel)Extra(v,24f*S);float y=18f*S;if(v.Chased)y=Chase(v,y);else y=Calls(v,y);if(v.Point&&!v.Panel&&v.Lamps<0)Point(v,y);
-    if(v.Lamps>=0)Lamps(v);if(v.Wrong)Wrong();if(!v.Panel)Middle(v);}
+    if(v.Car!=null){if(art)NeonCluster(v);else Cluster(v);}if(v.Mode==0&&v.MapOn){if(art)NeonMap(v);else Map(v);}
+    if(v.Race&&!v.Panel){if(art)NeonRace(v);else Race(v);}else if(v.Extra.Length>0&&!v.Panel)Extra(v,24f*S);float y=18f*S;if(v.Chased)y=art?NeonChase(v,y):Chase(v,y);else y=Calls(v,y);if(v.Point&&!v.Panel&&v.Lamps<0)Point(v,y);
+    if(v.Lamps>=0)Lamps(v);if(v.Wrong){if(art)NeonWrong(v);else Wrong();}if(!v.Panel)Middle(v);}
    Pops(v);}
 
   // ---- the edge of the screen: speed, the special move, the police (a steady glow that breathes; it was a strobe) ----
@@ -54,7 +55,8 @@ namespace CitiesStreetRacing {
   void Foot(Vector2 mid,float r,Ic i,Color c){const float a=-146f*Mathf.Deg2Rad;float s=17f*S;RmDraw.Icon(new Rect(mid.x+r*S*Mathf.Sin(a)-s*.5f,mid.y-r*S*Mathf.Cos(a)-s*.5f,s,s),i,c);}
 
   // ---- bottom left: the streets ----
-  void Map(RmHudView v){float m=250f*S;Rect r=new Rect(safe.x+34f*S,safe.yMax-m-34f*S,m,m);RmDraw.Image(r,v.Map,Color.white);float e=5f*S;RmDraw.Pic(new Rect(r.x-e,r.y-e,m+2f*e,m+2f*e),RmPic.Ring,Color.white);
+  internal Rect MapAt; /* where the street map is (v35: the names on it) */
+  void Map(RmHudView v){float m=250f*S;Rect r=MapAt=new Rect(safe.x+34f*S,safe.yMax-m-34f*S,m,m);RmDraw.Image(r,v.Map,Color.white);float e=5f*S;RmDraw.Pic(new Rect(r.x-e,r.y-e,m+2f*e,m+2f*e),RmPic.Ring,Color.white);
    float a=v.North*Mathf.Deg2Rad;if(!RmMath.Ok(a))return;Vector2 at=r.center+new Vector2(Mathf.Sin(a),-Mathf.Cos(a))*(m*.5f-1f*S);float d=25f*S;Rect n=new Rect(at.x-d*.5f,at.y-d*.5f,d,d);RmDraw.Fill(n,d*.5f,new Color(.86f,.22f,.17f,1f));RmDraw.Plain(n,"N",15f,Color.white,TextAnchor.MiddleCenter);}
 
   // ---- the race: place, lap and checkpoints on the left, the clock and the standings on the right ----
@@ -85,7 +87,8 @@ namespace CitiesStreetRacing {
    if(v.Combo.Length>0&&v.Mode==0)RmDraw.Big(new Rect(safe.x,H*.72f,safe.width,42f*S),v.Combo,32f,new Color(1f,.8f,.3f),TextAnchor.MiddleCenter);
    // the start: let go of the handbrake while the bar is in the green
    if(c!=null&&c.Burn>.05f){float w=270f*S;Rect r=new Rect(mid-w*.5f,H*.79f,w,14f*S);float x0=r.x+w*.25f/1.5f,x1=r.x+w*1.35f/1.5f;RmDraw.Fill(new Rect(r.x-6f*S,r.y-6f*S,w+12f*S,r.height+12f*S),12f*S,RmDraw.Dark);RmDraw.Fill(new Rect(x0,r.y-3f*S,x1-x0,r.height+6f*S),3f*S,new Color(.29f,.87f,.5f,.35f));RmDraw.Bar(r,c.Burn/1.5f,c.Burn>1.35f?Bad:c.Burn>.25f?Good:Color.white);RmDraw.Text(new Rect(mid-200f*S,r.yMax+8f*S,400f*S,24f*S),c.Burn>1.35f?"TOO MUCH":c.Burn>.25f?"LET GO OF THE HANDBRAKE":"HOLD...",17f,Color.white,TextAnchor.MiddleCenter);}
-   if(v.AskTitle.Length>0){float w=Mathf.Max(470f*S,Mathf.Max(RmDraw.Wide(v.AskTitle,31f),RmDraw.Wide(v.AskLine,18f))+130f*S),h=122f*S;Rect r=new Rect(mid-w*.5f,H*.6f,w,h);RmDraw.Plate(r,v.AskC);RmDraw.Icon(new Rect(r.x+24f*S,r.y+20f*S,46f*S,46f*S),v.AskIcon,v.AskC);RmDraw.Plain(new Rect(r.x+90f*S,r.y+10f*S,w,42f*S),v.AskTitle,31f,Color.white);RmDraw.Plain(new Rect(r.x+90f*S,r.y+51f*S,w,26f*S),v.AskLine,18f,Dim);RmDraw.Plain(new Rect(r.x+90f*S,r.y+82f*S,w,28f*S),v.AskKey,20f,Good);}
+   if(v.AskTitle.Length>0&&RmNeon.On)NeonAsk(v);
+   else if(v.AskTitle.Length>0){float w=Mathf.Max(470f*S,Mathf.Max(RmDraw.Wide(v.AskTitle,31f),RmDraw.Wide(v.AskLine,18f))+130f*S),h=122f*S;Rect r=new Rect(mid-w*.5f,H*.6f,w,h);RmDraw.Plate(r,v.AskC);RmDraw.Icon(new Rect(r.x+24f*S,r.y+20f*S,46f*S,46f*S),v.AskIcon,v.AskC);RmDraw.Plain(new Rect(r.x+90f*S,r.y+10f*S,w,42f*S),v.AskTitle,31f,Color.white);RmDraw.Plain(new Rect(r.x+90f*S,r.y+51f*S,w,26f*S),v.AskLine,18f,Dim);RmDraw.Plain(new Rect(r.x+90f*S,r.y+82f*S,w,28f*S),v.AskKey,20f,Good);}
    else if(v.HintA>.01f&&v.Hint.Length>0){float w=RmDraw.Wide(v.Hint,19f)+44f*S;Rect r=new Rect(mid-w*.5f,H*.665f,w,40f*S);RmDraw.Fill(r,20f*S,A(RmDraw.Dark,RmDraw.Dark.a*v.HintA));RmDraw.Plain(r,v.Hint,19f,new Color(1f,1f,1f,v.HintA),TextAnchor.MiddleCenter);}
    if(v.Keys>.01f&&v.Mode==0&&v.KeyCaps!=null&&v.KeyDo!=null)Keys(v);}
   // the controls, for the first seconds: each key on a cap with what it does, in as many rows as they need
@@ -93,6 +96,6 @@ namespace CitiesStreetRacing {
   void Keys(RmHudView v){int n=Math.Min(v.KeyCaps.Length,v.KeyDo.Length),rows=0;if(n>16)n=16;float most=Mathf.Max(300f*S,safe.width-2f*405f*S),x=0f,gap=22f*S,a=v.Keys;for(int i=0;i<n;i++){capW[i]=RmDraw.Wide(v.KeyCaps[i],15f)+16f*S;doW[i]=RmDraw.Wide(v.KeyDo[i],16f)+7f*S;float w=capW[i]+doW[i];if(x>0f&&x+gap+w>most&&rows<5){rowW[rows++]=x;x=0f;}x+=(x>0f?gap:0f)+w;rowOf[i]=rows;}rowW[rows++]=x;
    int row=-1;x=0f;float y=safe.yMax-22f*S-rows*33f*S;for(int i=0;i<n;i++){if(rowOf[i]!=row){row=rowOf[i];x=safe.center.x-rowW[row]*.5f;}float t=y+row*33f*S;Rect k=new Rect(x,t+2f*S,capW[i],26f*S);RmDraw.Fill(k,6f*S,new Color(.88f,.91f,.95f,.92f*a));RmDraw.Plain(k,v.KeyCaps[i],15f,new Color(.07f,.09f,.12f,a),TextAnchor.MiddleCenter);RmDraw.Text(new Rect(k.xMax+7f*S,t,doW[i],30f*S),v.KeyDo[i],16f,new Color(.95f,.97f,1f,a));x=k.xMax+doW[i]+gap;}}
 
-  void Pops(RmHudView v){float y=RmDraw.H*.24f,W=RmDraw.W;for(int i=0;i<v.Pops.Count;i++){RmPop p=v.Pops[i];if(v.Mode==2&&!p.Always||v.Panel&&p.Big)continue;float left=p.Until-v.T,age=v.T-p.From;if(left<=0f)continue;float z=p.Big?92f:38f,a=Mathf.Clamp01(left*3f)*Mathf.Clamp01(age*12f),h=z*S*1.3f;Vector2 mid=new Vector2(W*.5f,y+h*.5f);RmDraw.Grow(mid,RmHudMath.Pop(age,left,v.Calm));RmDraw.Big(new Rect(0f,y,W,h),p.T,z,A(p.C,a),TextAnchor.MiddleCenter);RmDraw.Level();y+=z*S*1.25f;}}
+  void Pops(RmHudView v){float y=RmDraw.H*.24f,W=RmDraw.W;for(int i=0;i<v.Pops.Count;i++){RmPop p=v.Pops[i];if(v.Mode==2&&!p.Always||v.Panel&&p.Big)continue;float left=p.Until-v.T,age=v.T-p.From;if(left<=0f)continue;float z=p.Big?92f:38f,a=Mathf.Clamp01(left*3f)*Mathf.Clamp01(age*12f),h=z*S*1.3f;Vector2 mid=new Vector2(W*.5f,y+h*.5f);RmDraw.Grow(mid,RmHudMath.Pop(age,left,v.Calm));if(p.Big&&RmNeon.On)Splash(p,mid,z,age,a,v.Calm);RmDraw.Big(new Rect(0f,y,W,h),p.T,z,A(p.C,a),TextAnchor.MiddleCenter);RmDraw.Level();y+=z*S*1.25f;}}
  }
 }

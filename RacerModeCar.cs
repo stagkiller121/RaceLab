@@ -370,19 +370,29 @@ namespace CitiesStreetRacing {
  }
 
  // Something thrown: a car that was hit, a lamp post, a bin. A box that flies, tumbles, bounces and comes to rest.
+ // v34 (user: "some cars start flying in the air"): how high and how fast a car that was hit may go, and two of them meeting.
+ public static class RmWhirl {
+  public const float Up=6f; // m/s: the fastest anything thrown goes up (about 1.8 m high)
+  public static float Lift(float closing,bool ram){return Mathf.Clamp(closing*.085f,.25f,2.4f)*(ram?1.6f:1f);} // m/s up: a car hit at 100 km/h leaves the ground by about 30 cm
+  public static float Spin(Vector3 half){return Math.Min(14f,22f/Math.Max(1.5f,Math.Max(half.x,Math.Max(half.y,half.z))));} // rad/s: what is long can't whirl like a dustbin (its end hit the street at 80 m/s and threw it up)
+  // Does it drive on? lay: seconds it has lain still.
+  public static bool Drives(float lay,Quaternion q,bool dented){return lay>(dented?9f:3.5f)&&(q*Vector3.up).y>.85f;}
+  // A body runs into something of mass m that moves at v (n: away from it). False: only a nudge, or it is as good as a wall; b is turned back. True: j is what the other gets.
+  public static bool Meet(RmBody b,Vector2 n,float depth,Vector3 at,Vector3 v,float m,bool wall,out Vector3 j,out float closing){j=Vector3.zero;float vn=(b.V.x-v.x)*n.x+(b.V.z-v.z)*n.y;closing=-vn;float d=Math.Min(depth,.5f)*.5f;b.P.x+=n.x*d;b.P.z+=n.y*d;if(!(vn<0f))return false;bool still=wall||closing<3.2f||!(m>1f);float k=-1.15f*vn/(1f/b.Mass+(still?0f:1f/m));Vector3 f=new Vector3(n.x*k,0f,n.y*k);b.Push(at,f);if(still)return false;j=-f+Vector3.up*Math.Min(k*.04f,m*Lift(closing,false)*.5f);return true;}
+ }
  public sealed class RmBody {
   public Vector3 P,V,W,Half;public Quaternion Q=new Quaternion(0,0,0,1);public float Mass=1f,Age,Still;public bool Rest;public object What; // P: its middle
   public delegate bool Floor(Vector3 at,out float y);
   Vector3 Inertia(Vector3 t){ // (turning force to turning, in the body's own axes)
    Quaternion inv=new Quaternion(-Q.x,-Q.y,-Q.z,Q.w);Vector3 l=inv*t;float x=Half.x*Half.x,y=Half.y*Half.y,z=Half.z*Half.z,k=3f/Mass;l.x*=k/(y+z);l.y*=k/(x+z);l.z*=k/(x+y);return Q*l;}
-  public void Push(Vector3 at,Vector3 impulse){V+=impulse/Mass;W+=Inertia(Vector3.Cross(at-P,impulse));Rest=false;Still=0f;float w=W.magnitude;if(w>14f)W*=14f/w;}
+  public void Push(Vector3 at,Vector3 impulse){V+=impulse/Mass;W+=Inertia(Vector3.Cross(at-P,impulse));Rest=false;Still=0f;float w=W.magnitude,most=RmWhirl.Spin(Half);if(w>most)W*=most/w;}
   public void Step(float dt,Floor floor){if(!(dt>1e-5f))return;Age+=dt;if(Rest)return;V.y-=RmMath.G*dt;P+=V*dt;Q=RmMath.Turn(Q,W,dt);V*=1f-.05f*dt;W*=1f-.35f*dt;
    int down=0;float deep=0f;
    for(int k=0;k<8;k++){Vector3 r=Q*new Vector3((k&1)==0?Half.x:-Half.x,(k&2)==0?Half.y:-Half.y,(k&4)==0?Half.z:-Half.z),at=P+r;float y;if(!floor(new Vector3(at.x,Math.Max(at.y,P.y),at.z),out y)||at.y>=y)continue;
     down++;deep=Math.Max(deep,y-at.y);Vector3 v=V+Vector3.Cross(W,r);if(v.y>=0f)continue;
     Vector3 rn=Inertia(Vector3.Cross(r,Vector3.up));float kn=1f/Mass+Vector3.Dot(Vector3.Cross(rn,r),Vector3.up),j=-(v.y<-1.5f?1.25f:1f)*v.y/kn;Vector3 f=Vector3.up*j,slide=new Vector3(v.x,0f,v.z);float s=slide.magnitude;
     if(s>.01f)f-=slide/s*Math.Min(j*.6f,s*Mass*.25f);V+=f/Mass;W+=Inertia(Vector3.Cross(r,f));}
-   if(deep>0f)P.y+=deep*.6f;float w=W.magnitude;if(w>14f)W*=14f/w;
-   if(down>=2&&V.sqrMagnitude<.16f&&W.sqrMagnitude<.16f){Still+=dt;if(Still>.4f){Rest=true;V=W=Vector3.zero;}}else Still=0f;}
+   if(deep>0f)P.y+=Math.Min(deep*.6f,.15f);if(V.y>RmWhirl.Up)V.y=RmWhirl.Up;float w=W.magnitude,most=RmWhirl.Spin(Half);if(w>most)W*=most/w;
+   if(down>=2&&V.sqrMagnitude<.16f&&W.sqrMagnitude<.16f){Still+=dt;if(Still>.4f){Rest=true;V=W=Vector3.zero;}}else Still=down>=2&&V.sqrMagnitude<.16f?Math.Max(0f,Still-dt):0f;} /* (a post that lies there trembles on its edges now and then) */
  }
 }

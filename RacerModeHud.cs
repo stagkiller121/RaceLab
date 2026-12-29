@@ -79,7 +79,7 @@ namespace CitiesStreetRacing {
  }
 
  // One thing drawn on the screen, as the offline tests see it (VerifyScreen.cs).
- public struct RmMark {public char Kind;public Rect R;public Color C;public string T;public float Size,Deg;public int What,Cell;public TextAnchor A;public bool Lean;public Vector2 Mid;} // Kind: F a plate, I an icon, T words, P a picture
+ public struct RmMark {public char Kind;public Rect R;public Color C;public string T;public float Size,Deg;public int What,Cell;public TextAnchor A;public bool Lean;public Vector2 Mid;public Rect Uv;} // Kind: F a plate, I an icon, T words, P a picture
  // Drawing for racer mode's screen (OnGUI, Repaint only): the plates, icons and font of the RaceLab windows (StreetUI.cs),
  // sized for a 1080-line screen. K: pixels to one of its units; Zoom: the player's own size, only while the instruments are drawn.
  public static class RmDraw {
@@ -100,9 +100,9 @@ namespace CitiesStreetRacing {
   public static void Text(Rect r,string t,float size,Color c,TextAnchor a=TextAnchor.MiddleLeft){Put(r,t,size,c,a,false,true);}
   public static void Big(Rect r,string t,float size,Color c,TextAnchor a=TextAnchor.MiddleLeft){Put(r,t,size,c,a,true,true);}
   public static void Plain(Rect r,string t,float size,Color c,TextAnchor a=TextAnchor.MiddleLeft){Put(r,t,size,c,a,false,false);}
-  static void Put(Rect r,string t,float size,Color c,TextAnchor a,bool lean,bool shadow){if(string.IsNullOrEmpty(t)||!(c.a>.004f))return;if(Probe!=null){if(shadow)Probe.Add(new RmMark{Kind='T',R=new Rect(r.x+2f,r.y+2f,r.width,r.height),T=t,Size=size*K,C=new Color(0f,0f,0f,.7f*c.a),A=a,Lean=lean});Probe.Add(new RmMark{Kind='T',R=r,T=t,Size=size*K,C=c,A=a,Lean=lean});return;}
+  static void Put(Rect r,string t,float size,Color c,TextAnchor a,bool lean,bool shadow){if(string.IsNullOrEmpty(t)||!(c.a>.004f))return;if(lean&&RmNeon.On&&RmNeon.Can(t)){RmNeon.Words(r,t,size*K,c,a);return;}if(Probe!=null){if(shadow)Probe.Add(new RmMark{Kind='T',R=new Rect(r.x+2f,r.y+2f,r.width,r.height),T=t,Size=size*K,C=new Color(0f,0f,0f,.7f*c.a),A=a,Lean=lean});Probe.Add(new RmMark{Kind='T',R=r,T=t,Size=size*K,C=c,A=a,Lean=lean});return;}
    if(!Paint)return;GUIStyle s=Style(size,a,lean);words.text=t;Color o=GUI.color;if(shadow){float d=Mathf.Max(1f,size*K*.05f);GUI.color=new Color(0f,0f,0f,.72f*c.a);GUI.Label(new Rect(r.x+d,r.y+d,r.width,r.height),words,s);}GUI.color=c;GUI.Label(r,words,s);GUI.color=o;}
-  public static float Wide(string t,float size,bool lean=false){if(string.IsNullOrEmpty(t))return 0f;if(Probe!=null)return t.Length*size*K*.55f;words.text=t;return Style(size,TextAnchor.MiddleLeft,lean).CalcSize(words).x;}
+  public static float Wide(string t,float size,bool lean=false){if(string.IsNullOrEmpty(t))return 0f;if(lean&&RmNeon.On&&RmNeon.Can(t))return RmNeon.Wide(t,size*K);if(Probe!=null)return t.Length*size*K*.55f;words.text=t;return Style(size,TextAnchor.MiddleLeft,lean).CalcSize(words).x;}
   // A paragraph (lines broken to fit), and how high it is.
   public static float Tall(string t,float size,float width){if(Probe!=null)return Mathf.Ceil(t.Length*size*K*.52f/Mathf.Max(1f,width)*1.04f)*size*K*1.36f;words.text=t;return Style(size,TextAnchor.UpperLeft,false,true).CalcHeight(words,width);}
   public static void Para(Rect r,string t,float size,Color c){if(Probe!=null){Probe.Add(new RmMark{Kind='W',R=r,T=t,Size=size*K,C=c});return;}if(!Paint)return;GUIStyle s=Style(size,TextAnchor.UpperLeft,false,true);words.text=t;Color o=GUI.color;GUI.color=c;GUI.Label(r,words,s);GUI.color=o;}

@@ -38,6 +38,6 @@ namespace CitiesStreetRacing {
    if(q.Bet<=0&&!q.Slip&&q.Tag.Length==0&&foes>0&&s.Length==0){int pay=Mathf.RoundToInt(RmTune.Prize(e.Length,foes,q.Skill>=0f?q.Skill:Skill,1)*q.Pay*RealPay/100f)*100;s=pay>0?"Winner gets about "+GarageBench.Money(pay):"";}r[3]=s;}
   // Over the nearest race's flare, while the player drives about. (There, the screen says what Enter does.)
   void CardDraw(RenderManager.CameraInfo info){if(!CardsOn||events.Count==0||HudMode==2)return;Vector3 eye=info.m_position;if(clock>=cardAt||clock<cardAt-1f){cardAt=clock+.5f;RmEvent best=null;float bd=80f*80f;for(int k=0;k<events.Count;k++){float d=(events[k].Start-eye).sqrMagnitude;if(d<bd){bd=d;best=events[k];}}cardFor=best;if(best!=null)CardRows(best,cardRow);}
-   if(cardFor!=null)RmCards.Put(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(cardFor),cardRow,4,KindColour(cardFor.Kind),cardFor.Start,eye);}
+   if(cardFor!=null)RmCards.Put(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(cardFor),cardRow,4,EventColour(cardFor),cardFor.Start,eye);}
  }
 }

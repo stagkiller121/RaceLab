@@ -57,11 +57,11 @@ namespace CitiesStreetRacing {
   // half a minute before it shrinks away. Only seen: nothing runs into it, the engine knows nothing of it. 24 at most
   // (the oldest makes room). Pos: the middle of the part; Road: the road's height under it; Half: how high its middle
   // lies over the road when it lies flat.
-  sealed class Loose {public Mesh Mesh;public bool Two;public Color C0,C1;public float S0,S1,Road,Half,Age,Asked;public Vector3 Scale,Centre,Pos,Vel,Spin;public Quaternion Rot;public bool Still;}
+  sealed class Loose {public Mesh Mesh;public bool Two;public Color C0,C1;public VehicleInfo Of;public RmBuild B;public float S0,S1,Road,Half,Age,Asked;public Vector3 Scale,Centre,Pos,Vel,Spin;public Quaternion Rot;public bool Still;}
   static readonly List<Loose> loose=new List<Loose>();const int MaxLoose=24;const float LooseLife=30f;
   // at: the part's matrix as it was drawn on the car (its turn and scale given again); kick: how it leaves, in the car's axes (m/s)
   static void Fly(Mesh mesh,Matrix4x4 at,Quaternion rot,Vector3 scale,Color c0,float s0,Color c1,float s1,Vector3 carry,Vector3 kick,float road){if(mesh==null)return;if(loose.Count>=MaxLoose)loose.RemoveAt(0);Bounds b=mesh.bounds;
-   loose.Add(new Loose{Mesh=mesh,Two=mesh.subMeshCount>1,C0=c0,S0=s0,C1=c1,S1=s1,Scale=scale,Centre=b.center,Pos=at.MultiplyPoint3x4(b.center),Rot=rot,Vel=carry+rot*kick+UnityEngine.Random.insideUnitSphere*.8f,Spin=UnityEngine.Random.onUnitSphere*(3f+5f*UnityEngine.Random.value),Road=road,Half=Math.Max(.02f,Math.Abs(b.extents.y*scale.y))});}
+   loose.Add(new Loose{Of=inkOf,B=inkB,Mesh=mesh,Two=mesh.subMeshCount>1,C0=c0,S0=s0,C1=c1,S1=s1,Scale=scale,Centre=b.center,Pos=at.MultiplyPoint3x4(b.center),Rot=rot,Vel=carry+rot*kick+UnityEngine.Random.insideUnitSphere*.8f,Spin=UnityEngine.Random.onUnitSphere*(3f+5f*UnityEngine.Random.value),Road=road,Half=Math.Max(.02f,Math.Abs(b.extents.y*scale.y))});}
   // Unity thread, every frame (RaceFx.Update): the loose parts move on (dt s - 0 while the game is paused) and are drawn.
   internal static void Loosed(float dt){if(loose.Count==0)return;if(failed||mat==null){loose.Clear();return;}
    try{for(int i=loose.Count-1;i>=0;i--){Loose l=loose[i];
@@ -74,7 +74,7 @@ namespace CitiesStreetRacing {
        float w=l.Spin.magnitude;if(w>.01f)l.Rot=Quaternion.AngleAxis(w*Mathf.Rad2Deg*Math.Min(dt,.05f),l.Spin/w)*l.Rot;}
       // down on the road it settles flat, whichever way up it came down
       if(l.Pos.y<=l.Road+l.Half+.02f){Vector3 up=l.Rot*Vector3.up;if(Math.Abs(up.y)<.9999f)l.Rot=Quaternion.Slerp(l.Rot,Quaternion.FromToRotation(up,up.y>=0f?Vector3.up:Vector3.down)*l.Rot,Mathf.Clamp01(8f*dt));}}
-     Matrix4x4 m=Matrix4x4.TRS(l.Pos,l.Rot,l.Scale*Mathf.Clamp((LooseLife-l.Age)/1.5f,.01f,1f))*Matrix4x4.TRS(-l.Centre,Quaternion.identity,Vector3.one);Put(l.Mesh,0,m,l.C0,l.S0);if(l.Two)Put(l.Mesh,1,m,l.C1,l.S1);}}
+     Matrix4x4 m=Matrix4x4.TRS(l.Pos,l.Rot,l.Scale*Mathf.Clamp((LooseLife-l.Age)/1.5f,.01f,1f))*Matrix4x4.TRS(-l.Centre,Quaternion.identity,Vector3.one);inkOf=l.Of;inkB=l.B;Put(l.Mesh,0,m,l.C0,l.S0);if(l.Two)Put(l.Mesh,1,m,l.C1,l.S1);}}
    catch(Exception ex){loose.Clear();Debug.LogError("[StreetRacing] Body kits, loose parts: "+ex);}}
 
   static readonly float[] tipY=new float[4],tipZ=new float[4];static readonly Vector3[] tipAt=new Vector3[4];static ushort tipCar;static int tipN;
@@ -89,7 +89,7 @@ namespace CitiesStreetRacing {
    bool dents=Crumple.On;float left=dents?Crumple.Level(car,2):0f,right=dents?Crumple.Level(car,3):0f,nose=dents?Crumple.Level(car,0):0f,tail=dents?Crumple.Level(car,1):0f,side=Math.Max(left,right);bool bent=nose>0f||tail>0f||side>0f;ushort model=v.m_infoIndex;
    int off=CrumpleRules.Lost((int)parts,nose,tail,side),before=0;Part gone=(Part)(off&63);bool noSplit=(off&CrumpleRules.SplitFront)!=0,noDiff=(off&CrumpleRules.SplitRear)!=0,known=dents&&shed.TryGetValue(car,out before);if(dents&&(!known||before!=off)){if(shed.Count>512)shed.Clear();shed[car]=off;}int torn=known?off&~before:0;parts&=~gone;
    try{BuildOwn();Seen_ eye=SeenOf(info,false);if(eye==null)return;/* (its model is still being read: the kit is on in a moment) */Fit f=FitOf(info);Matrix4x4 m=Matrix4x4.TRS(pos,rot,Vector3.one);float width=f.HalfW*2f,len=f.Front-f.Rear;
-    Color paint=CrumpleRules.Soot(info.m_vehicleAI.GetColor(car,ref v,InfoManager.InfoMode.None,InfoManager.SubInfoMode.Default),Crumple.Burnt(car,model));/* (v17: as sooty as the car, if it has burnt) */uint h=unchecked((uint)car*2246822519u);h^=h>>13;
+    Color paint=CrumpleRules.Soot(info.m_vehicleAI.GetColor(car,ref v,InfoManager.InfoMode.None,InfoManager.SubInfoMode.Default),Crumple.Burnt(car,model));paint.a=2f;inkOf=info;inkB=null;/* (v17: as sooty as the car, if it has burnt) */uint h=unchecked((uint)car*2246822519u);h^=h>>13;
     int wingStyle=(int)(h%3u),wheelStyle=(int)((h/3u)%4u),bonnetStyle=Scoop(car)?1:0,tips=new[]{1,2,2,4}[(int)((h/24u)%4u)];bool carbonWing=((h/96u)&1u)==0u,carbonSkirts=((h/192u)&1u)==0u;
     for(int i=0;i<tips;i++){float x=tips==1?f.HalfW*.55f:tips==2?(i==0?-1f:1f)*f.HalfW*.55f:(i<2?-1f:1f)*f.HalfW*.55f+(i%2==0?-.06f:.06f);if(tips==2&&((h>>5)&1u)==0u)x=(i==0?-.09f:.09f)+f.HalfW*.5f;tipX[i]=x;tipY[i]=Mathf.Clamp(eye.S.Low(true,x)+.02f,.14f,.62f);tipZ[i]=Math.Min(f.Rear+.35f,eye.S.End(true,x,tipY[i]+.05f)+.01f);}LampSpots ports=CarPorts.Of(info);if(ports.Seen&&(parts&Part.Exhaust)!=0){tips=Math.Min(4,ports.Pipe.Length);for(int i=0;i<tips;i++){tipX[i]=ports.Pipe[i].x;tipY[i]=ports.Pipe[i].y;tipZ[i]=ports.Pipe[i].z;}}
     // (v16: each part that is still on rides the panel under it as the dents move it - Ride; v17: worked out once a fit)
@@ -122,7 +122,9 @@ namespace CitiesStreetRacing {
      foreach(Vector4 t in f.Tyres){float r=Math.Max(.25f,t.w)*1.18f,sit=Math.Abs(t.x)+.06f;int wi=WheelOf(eye.S,t);if(wi>=0)WheelAt(eye.S,wi,.177f,1.16f,out r,out sit);float outward=Mathf.Sign(t.x);Quaternion face=outward<0f?Quaternion.Euler(0f,180f,0f)*Quaternion.Euler(-turn*Mathf.Rad2Deg,0f,0f):Quaternion.Euler(turn*Mathf.Rad2Deg,0f,0f); /* the rim's face out on both sides */ Matrix4x4 w=m*Matrix4x4.TRS(new Vector3(outward*sit,t.y+r-t.w,t.z),face,new Vector3(.34f,r,r));Put(wm,0,w,Rubber,0f);Put(wm,1,w,Chrome,1f);}}}
    catch(Exception ex){failed=true;Debug.LogError("[StreetRacing] Body kits: "+ex);}}
   internal static void Dark(Mesh mesh,Matrix4x4 m){if(failed)return;try{if(mat==null)Build();}catch(Exception){failed=true;return;}Put(mesh,0,m,new Color(.03f,.03f,.035f),.05f);} // (behind a panel that has come off: RacerModePanels.cs)
-  static void Put(Mesh mesh,int sub,Matrix4x4 m,Color c,float shine){props.Clear();props.SetColor("_Color",c);if(specular){props.SetColor("_SpecColor",new Color(shine,shine,shine,1f));props.SetFloat("_Shininess",Mathf.Lerp(.08f,.6f,shine));}Graphics.DrawMesh(mesh,m,mat,0,null,sub,props);}
+  // v34: whose paint a color with an alpha over 1 is (CarPaint).
+  static VehicleInfo inkOf;static RmBuild inkB;
+  static void Put(Mesh mesh,int sub,Matrix4x4 m,Color c,float shine){if(c.a>1.5f&&CarPaint.Draw(inkOf,inkB,mesh,sub,m,ref c,0,null,true))return;props.Clear();props.SetColor("_Color",c);if(specular){props.SetColor("_SpecColor",new Color(shine,shine,shine,1f));props.SetFloat("_Shininess",Mathf.Lerp(.08f,.6f,shine));}Graphics.DrawMesh(mesh,m,mat,0,null,sub,props);}
 
   // Where the parts go on this model: its ends, half width, the boot lid's and the bonnet's height (the highest point of
   // the mesh over the back 15% and over the bonnet), its tyres. A mesh that can't be read: proportions of its size.
@@ -276,9 +278,13 @@ namespace CitiesStreetRacing {
   public void About(){for(int i=0;i<v.Count;i++){v[i]=new Vector3(-v[i].x,v[i].y,-v[i].z);n[i]=new Vector3(-n[i].x,n[i].y,-n[i].z);}}
   public void Each(int from,Func<Vector3,Vector3> f){for(int i=from;i<v.Count;i++)v[i]=f(v[i]);}
   public void Put(Vector3[] p){for(int i=0;i<v.Count&&i<p.Length;i++)v[i]=p[i];}
+  // Nothing further from the x axis than this (what stands over a rim is cut round along it).
+  public void Within(float r){for(int i=0;i<v.Count;i++){Vector3 p=v[i];float d=Mathf.Sqrt(p.y*p.y+p.z*p.z);if(d>r){p.y*=r/d;p.z*=r/d;v[i]=p;}}}
   public Vector3[] Points{get{return v.ToArray();}}public int[] Of(int sub){return tris[sub].ToArray();}
   public Mesh Make(){Mesh m=new Mesh();m.SetVertices(v);m.SetNormals(n);m.SetUVs(0,uv);m.subMeshCount=tris.Length;for(int i=0;i<tris.Length;i++)m.SetTriangles(tris[i],i);
    if(smooth.Count>0){Vector3[] flat=n.ToArray();m.RecalculateNormals();Vector3[] all=m.normals;HashSet<int> sm=new HashSet<int>(smooth);for(int i=0;i<all.Length;i++)if(!sm.Contains(i))all[i]=flat[i];m.normals=all;} // the smooth surfaces get their own normals; the flat faces keep theirs
-   m.RecalculateBounds();return m;}
+   Body_(m,v.Count);m.RecalculateBounds();return m;}
+  // (the car shader takes the number of the wheel from a point's color: these are all body)
+  internal static void Body_(Mesh m,int n){Color32[] c=new Color32[n];Vector4[] t=new Vector4[n];for(int i=0;i<n;i++){c[i]=new Color32(0,0,255,255);t[i]=new Vector4(1f,0f,0f,1f);}m.colors32=c;m.tangents=t;}
  }
 }

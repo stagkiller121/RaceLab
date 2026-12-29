@@ -138,7 +138,7 @@ namespace CitiesStreetRacing {
 
  // A cup: a few races with points, the same drivers in all of them. Kept in the career's notes until it is over ("cup.").
  public sealed class RmCupFoe {public string Name="",Model="";public int Seed,Points;public float Talent=.5f;}
- public sealed class RmCup {
+ public sealed partial class RmCup {
   public static readonly int[] Points={10,8,6,5,4,3,2,1};
   static readonly string[] Names={"Harbour Lights Cup","Night Shift Cup","Iron Bridge Cup","Back Street Cup","Four Bridges Cup","Late Tram Cup","Ring Road Cup","Old Town Trophy","Riverside Trophy","Last Exit Cup"};
   static readonly RmKind[] Ways={RmKind.Sprint,RmKind.Circuit,RmKind.Knock,RmKind.Dash,RmKind.Hunt};static readonly int[] Fees={300,1200,3500,9000};
@@ -146,10 +146,10 @@ namespace CitiesStreetRacing {
   public bool Done{get{return Leg>=Legs;}}
   public static RmCup Offer(int seed,int cls,int kind){System.Random r=new System.Random(seed);cls=Mathf.Clamp(cls,0,3);RmCup c=new RmCup{Seed=seed,Class=cls,Kind=kind,Name=Names[r.Next(Names.Length)],Legs=3+r.Next(3)};c.Fee=Fees[cls];c.Prize=Mathf.RoundToInt(c.Fee*(3f+1.5f*c.Legs)/100f)*100;return c;}
   // What sort of race number `leg` is, and about how long.
-  public RmKind Way(int leg){return Ways[(int)((uint)(Seed*31+leg*7)%(uint)Ways.Length)];}
-  public float Metres(int leg){return 2600f+400f*leg;}
+  public RmKind Way(int leg){if(Pro)return ProWays[(int)((uint)(Seed*31+leg*7)%(uint)ProWays.Length)];return Ways[(int)((uint)(Seed*31+leg*7)%(uint)Ways.Length)];}
+  public float Metres(int leg){return (Pro?3200f:2600f)+400f*leg;}
   // A race is over: places[0] the player's, then the others' in their order (0: out). True: that was the last one.
-  public bool Over(int[] places){if(Done)return true;for(int i=0;i<=Foes.Count&&i<places.Length;i++){int p=places[i],n=p<1||p>Points.Length?0:Points[p-1];if(i==0)Mine+=n;else Foes[i-1].Points+=n;}Leg++;return Done;}
+  public bool Over(int[] places){if(Done)return true;for(int i=0;i<=Foes.Count&&i<places.Length;i++){int p=places[i],n=p<1||p>Points.Length?0:Points[p-1]*(Pro&&Leg==Legs-1?2:1);if(i==0)Mine+=n;else Foes[i-1].Points+=n;}Leg++;return Done;}
   // The places a race brings, for Over (home: the player crossed the line). Whoever was knocked out has the place they got to, the player too.
   public static int[] Places(RmRace r,bool home){int[] p=new int[r.Who.Length];for(int i=0;i<p.Length;i++)p[i]=RmRace.Stood(r.Who[i]);if(!home&&!r.Who[0].Out)p[0]=0;return p;}
   // The player's place: who has as many points as they is behind them.
@@ -158,10 +158,10 @@ namespace CitiesStreetRacing {
   public string Table(string me){List<KeyValuePair<int,string>> l=new List<KeyValuePair<int,string>>{new KeyValuePair<int,string>(Mine*2+1,me)};foreach(RmCupFoe f in Foes)l.Add(new KeyValuePair<int,string>(f.Points*2,f.Name));l.Sort((a,b)=>b.Key.CompareTo(a.Key));string s="";for(int i=0;i<l.Count;i++)s+=(i>0?"     ":"")+(i+1)+". "+l[i].Value+" "+l[i].Key/2;return s;}
   static string I(int n){return n.ToString(CultureInfo.InvariantCulture);}
   static string T(string s){return (s??"").Replace("\t"," ");}
-  public void Save(RmCareer c){Forget(c);c.Set("cup.now",string.Join("\t",new[]{T(Name),I(Seed),I(Class),I(Kind),I(Legs),I(Leg),I(Fee),I(Prize),I(Mine),T(Car)}));for(int i=0;i<Foes.Count;i++)c.Set("cup.foe"+I(i),string.Join("\t",new[]{T(Foes[i].Name),T(Foes[i].Model),I(Foes[i].Seed),I(Foes[i].Points),Foes[i].Talent.ToString("0.###",CultureInfo.InvariantCulture)}));}
+  public void Save(RmCareer c){Forget(c);c.Set("cup.now",string.Join("\t",new[]{T(Name),I(Seed),I(Class),I(Kind),I(Legs),I(Leg),I(Fee),I(Prize),I(Mine),T(Car)})+Extra());for(int i=0;i<Foes.Count;i++)c.Set("cup.foe"+I(i),string.Join("\t",new[]{T(Foes[i].Name),T(Foes[i].Model),I(Foes[i].Seed),I(Foes[i].Points),Foes[i].Talent.ToString("0.###",CultureInfo.InvariantCulture)}));}
   public static void Forget(RmCareer c){c.Set("cup.now",(string)null);for(int i=0;i<8;i++)c.Set("cup.foe"+I(i),(string)null);}
   // Null: none is on (or its lines are spoilt).
-  public static RmCup Read(RmCareer c){string[] a=c.Get("cup.now").Split('\t');if(a.Length<10)return null;int[] n=new int[8];for(int i=0;i<8;i++)if(!int.TryParse(a[i+1],NumberStyles.Integer,CultureInfo.InvariantCulture,out n[i]))return null;RmCup q=new RmCup{Name=a[0],Seed=n[0],Class=Mathf.Clamp(n[1],0,3),Kind=Mathf.Clamp(n[2],-1,6),Legs=Mathf.Clamp(n[3],1,9),Leg=Math.Max(0,n[4]),Fee=Math.Max(0,n[5]),Prize=Mathf.Clamp(n[6],0,1000000),Mine=Math.Max(0,n[7]),Car=a[9]};
+  public static RmCup Read(RmCareer c){string[] a=c.Get("cup.now").Split('\t');if(a.Length<10)return null;int[] n=new int[8];for(int i=0;i<8;i++)if(!int.TryParse(a[i+1],NumberStyles.Integer,CultureInfo.InvariantCulture,out n[i]))return null;RmCup q=new RmCup{Name=a[0],Seed=n[0],Class=Mathf.Clamp(n[1],0,3),Kind=Mathf.Clamp(n[2],-1,6),Legs=Mathf.Clamp(n[3],1,9),Leg=Math.Max(0,n[4]),Fee=Math.Max(0,n[5]),Prize=Mathf.Clamp(n[6],0,1000000),Mine=Math.Max(0,n[7]),Car=a[9]};Extra(q,a);
    for(int i=0;i<7;i++){string[] f=c.Get("cup.foe"+I(i)).Split('\t');int seed,pts;float t;if(f.Length<5||!int.TryParse(f[2],NumberStyles.Integer,CultureInfo.InvariantCulture,out seed)||!int.TryParse(f[3],NumberStyles.Integer,CultureInfo.InvariantCulture,out pts))break;if(!float.TryParse(f[4],NumberStyles.Float,CultureInfo.InvariantCulture,out t)||!RmMath.Ok(t))t=.5f;q.Foes.Add(new RmCupFoe{Name=f[0],Model=f[1],Seed=seed,Points=Math.Max(0,pts),Talent=Mathf.Clamp01(t)});}
    return q.Foes.Count==0||q.Done?null:q;}
  }

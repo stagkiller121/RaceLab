@@ -42,7 +42,7 @@ namespace CitiesStreetRacing {
   // ================================================================== out of racer mode, the chase goes on
   void GoLoose(){CrashRecorder.Step("racer mode off, the chase goes on in the city");Vector3 at=me.C.P;float yaw=me.C.Yaw;
    try{Try(delegate{if(race!=null||phase!=Phase.Roam)EndRace(false);});
-    Try(delegate{OnLeave_Career();});Try(delegate{OnLeave_Play();});Try(delegate{OnLeave_Deal();});Try(CimAway);Try(delegate{OnLeave_Show();});Try(delegate{OnLeave_Road();});Try(delegate{OnLeave_Tricks();});Try(delegate{OnLeave_Lamps();});Try(delegate{OnLeave_Custom();});Try(delegate{OnLeave_Room();});Try(delegate{OnLeave_Cuts();});Try(delegate{OnLeave_Life();});
+    Try(delegate{OnLeave_Career();});Try(delegate{OnLeave_Play();});Try(delegate{OnLeave_Deal();});Try(CimAway);Try(delegate{OnLeave_Show();});Try(delegate{OnLeave_Road();});Try(delegate{OnLeave_Tricks();});Try(delegate{OnLeave_Lamps();});Try(delegate{OnLeave_Custom();});Try(delegate{OnLeave_Room();});Try(delegate{OnLeave_Cuts();});Try(delegate{OnLeave_Life();});Try(LensAway);Try(delegate{haze.Clear();});Try(delegate{OnLeave_Dash();});
     Try(delegate{VoiceOff();RestNotes();SaveShop();cashDirty=false;Save();SaveCareer();});
     for(int k=rides.Count-1;k>=0;k--){Ride r=rides[k];if(r!=me&&!r.Cop)Drop(r);}
     Loose=true;On=false;Time.timeScale=1f;{string last=pace.Finish();if(last!=null)CrashRecorder.Step(last);}
@@ -59,7 +59,7 @@ namespace CitiesStreetRacing {
    if(me!=null&&city!=null){Try(LeaveCar);Try(delegate{OnLeave_Law();});Try(delegate{OnLeave_Bike();});}Loose=false;follow=false;Try(delegate{SaveShop();Save();if(CareerDirty)SaveCareer();});
    Try(FreeCity);Try(FreeScreen);tunnel=false;me=null;if(end!=null)PlayerLife.Say(WhoDrives+end,looseCaught?Ui.Warn:Ui.Good,Ic.Siren);}
   // The city is being closed, or the mode's own object goes: nothing of it stays, whichever way it was on.
-  internal static void CityCloses(){BentsForget();if(Me==null)return;if(Loose)Me.EndLoose();if(On)Me.Leave();}
+  internal static void CityCloses(){RmChased.Now=RmChased.Pending=null;BentsForget();if(Me==null)return;if(Loose)Me.EndLoose();if(On)Me.Leave();}
   static string WhoDrives{get{return string.IsNullOrEmpty(PlayerName)||PlayerName=="You"?"Your driver":PlayerName;}}
 
   // ================================================================== every frame of it

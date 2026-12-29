@@ -99,6 +99,9 @@ namespace CitiesStreetRacing {
     Ui.Hint(f==HeatFormat.Race?"A sanctioned race to the finish.":f==HeatFormat.TimeAttack?"They start 6 seconds apart: the fastest time wins.":f==HeatFormat.Drift?"Every car sideways: drift points decide it.":f==HeatFormat.Team?"Two teams: the team-mates cover for each other and never bump.":f==HeatFormat.Handicap?HandicapHint:f==HeatFormat.Joker?"A circuit of two laps or more with one marked shortcut over the grass: everybody takes it once, on the lap he likes. Forgotten, or taken again: 5 seconds.":"On a circuit the last car is out at the end of each lap.");
     Rolling=Ui.Switch(Rolling,"Rolling start (circuits)","Behind the pace speed until the green flag, then racing.");
     Ui.Section("Roads",Ic.Flag);RoadClosure.On=Ui.Switch(RoadClosure.On,"Close the roads","The whole course is closed from the line-up until the last car is in: barriers along both sides and across every side street, and traffic takes another way. Buses and trams wait at the barriers. Only fire engines, ambulances and police on a call may pass.");
+    if(RoadClosure.On){ProTrack.On=Ui.Switch(ProTrack.On,"Curbs and barriers","Red and white curbs and a connected barrier along the whole course, so that nobody leaves it: from the Race Day expansion when you have it, else striped ones of our own. Parked cars are towed off the course.");
+     ProTrack.Crowd=Ui.Switch(ProTrack.Crowd,"Spectators along the track","People who live near the course walk over, stand behind the barriers and cheer when the cars pass.");
+     ProTrack.Auto=Ui.Switch(ProTrack.Auto,"Professional races in the city","About one in four of the city's own race meets is a professional one: closed roads, barriers and spectators, and no trouble with the police.");}
     }}
   // The last race's set-up, kept between games (at the end of the panel's own settings file).
   public static void Write(System.IO.BinaryWriter w){w.Write(TestRacers);w.Write(TestGenerated);w.Write(TestAnyCar);w.Write(TestPoliceMode);w.Write(TestChaseHeat);w.Write(TestChaseUnits);w.Write(PoliceView);w.Write((int)NewFormation);w.Write(ShowAll);
@@ -249,7 +252,7 @@ namespace CitiesStreetRacing {
     if(Ui.Fold("Police log",Ic.Clock))for(int i=0;i<policeLog.Length&&i<10;i++)GUILayout.Label(policeLog[i],Ui.Small);}}
 
   // One route, in the panel (edit: false) and in the window.
-  internal static void Card(Track t,int section,float w,bool edit){bool sel=Selected==t.Id;Ui.BeginCard();GUILayout.BeginHorizontal();
+  internal static void Card(Track t,int section,float w,bool edit){bool sel=Selected==t.Id;Ui.BeginCard();bool pic=!edit&&Ui.Neon&&w>Ui.Px(300);if(pic){GUILayout.BeginHorizontal();Picture(t);GUILayout.Space(Ui.Px(12));GUILayout.BeginVertical();}GUILayout.BeginHorizontal();
    Color kind=t.Kind==TrackKind.Sprint?Ui.Info:t.Kind==TrackKind.Circuit?Ui.Good:Ui.Violet;Ui.Pill(t.Kind.ToString().ToUpperInvariant(),kind);
    if(edit){string name=Ui.Field(t.Name,"Its name",32,GUILayout.MinWidth(Ui.Px(120)));if(name!=t.Name)Change(t,c=>c.Name=name);}else{GUILayout.Label(t.Name,Ui.One,GUILayout.MinWidth(Ui.Px(50)),GUILayout.Height(Ui.Px(30)));GUILayout.FlexibleSpace();}
    if(Ui.IconButton(Ic.Pin,"Take the camera there"))GoTo(t,false);if(edit){if(Ui.IconButton(sel?Ic.Up:Ic.Down,sel?"Done with this route":"Show it on the roads, and change it"))Selected=sel?0:t.Id;}
@@ -265,7 +268,11 @@ namespace CitiesStreetRacing {
      if(Ui.Button(Ic.Refresh,"Start it again",Ui.Ghost,30f)){int tid=t.Id;HeatFormat hf=FormatOf(section);int n=TwoCars(hf)?2:TestRacers;bool any=TestAnyCar,pol=section==0&&TestPoliceMode>0,gen=TestGenerated||PlayerDrive.Join;Arm(hf);SimulationManager.instance.AddAction(delegate{Meetups.Restart(tid,n,any,pol,gen);});status="Restarting the race on \""+t.Name+"\".";}
      if(Ui.Button(Ic.Stop,"Call it off",Ui.Ghost,30f)){int tid=t.Id;SimulationManager.instance.AddAction(delegate{Meetups.Erase(tid);});status="The race on \""+t.Name+"\" is called off.";}GUILayout.EndHorizontal();
      if(Ui.Sure("Delete this route","Delete "+PanelText.Cut(t.Name,18)+"?",null,30f,Ic.Trash)){int gone=t.Id;SimulationManager.instance.AddAction(delegate{Meetups.Erase(gone);});Tracks.Remove(gone);RaceArt.Forget(gone);Selected=0;status="Route deleted.";}}}
-   Ui.EndCard();}
+   if(pic){GUILayout.EndVertical();GUILayout.EndHorizontal();}Ui.EndCard();if(Ui.Neon&&!edit&&Event.current.type==EventType.Repaint){Rect all=GUILayoutUtility.GetLastRect();UiNeon.Under(all,Ui.Hot(all)?.95f:.3f,Ui.S);}}
+  // v31: the route from above as a line of light: start, checkpoints, and for a circle its edge. Kept until the route is changed (each change is a new Track).
+  static readonly Dictionary<int,UiMap> pictures=new Dictionary<int,UiMap>();static readonly Dictionary<int,KeyValuePair<Track,Vector2[][]>> lines=new Dictionary<int,KeyValuePair<Track,Vector2[][]>>();
+  static void Picture(Track t){Rect r=GUILayoutUtility.GetRect(Ui.Px(112),Ui.Px(74),GUILayout.Width(Ui.Px(112)),GUILayout.Height(Ui.Px(74)));if(Event.current.type!=EventType.Repaint)return;Ui.Fill(r,Ui.Px(8),new Color(.015f,.018f,.026f,.8f));KeyValuePair<Track,Vector2[][]> k;if(!lines.TryGetValue(t.Id,out k)||k.Key!=t)lines[t.Id]=k=new KeyValuePair<Track,Vector2[][]>(t,TrackRules.Lines(t));UiMap m;if(!pictures.TryGetValue(t.Id,out m)){if(pictures.Count>60){foreach(UiMap o in pictures.Values)o.Free();pictures.Clear();lines.Clear();lines[t.Id]=k;}pictures[t.Id]=m=new UiMap{Glow=true};}
+   if(!m.Set(k.Value,k.Value,(int)r.width,(int)r.height,Ui.Px(13)))return;m.Draw(r,Ui.Accent);if(t.Kind==TrackKind.Radius)return;Vector2[] v=k.Value[0];float q=Ui.Px(3);for(int i=v.Length-1;i>=0;i--){Vector2 p=m.At(r,v[i],q);float d=i==0?q+Ui.Px(1):q;Ui.Fill(new Rect(p.x-d,p.y-d,2f*d,2f*d),d,i==0?Color.white:Ui.AccentHot);}}
   static int drive; // the route to drive (started between frames, not in the middle of drawing the panel)
   // v28: what the route is raced as in racer mode, who may race on it at all, and what is on it.
   static readonly string[] classNames={"Any class","D","C","B","A"};static string[] sortNames;

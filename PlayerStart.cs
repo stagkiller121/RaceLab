@@ -28,7 +28,8 @@ namespace CitiesStreetRacing {
   public static volatile bool Ready; // there is a citizen with a home of their own (the simulation puts it there; any thread may ask)
   internal const string NoHouses="There are no homes in this city yet. Build some houses first.";
   // Main thread. no: why not, for the driving screen.
-  public static bool CanRace(out string no){CimView v=View;no=CimStart.Why(v!=null,Ready,v!=null?v.Name:null)??"";return no.Length==0;}
+  public static bool CanRace(out string no){if(Mp.Guest){no="";return true;} /* (v35: whoever is a citizen of the host's city, it isn't the guest) */CimView v=View;no=CimStart.Why(v!=null,Ready,v!=null?v.Name:null)??"";return no.Length==0;}
+  internal static void DriveAnyway(){justDrive=true;} /* (v34: a saved chase of somebody who drove for now: ChaseKept.cs) */
   public static bool MayEnter(){return View!=null||justDrive;} // (justDrive: the player said so, for this city)
   internal static void Begin(){Begin(0);}
   static bool justDrive,startUp,startSeen,noHomes;static StartStep startPage;static ushort startAt;static int others;static float homesAt;static UiWindow startWindow,pickWindow;static Action startBody,pickBody;

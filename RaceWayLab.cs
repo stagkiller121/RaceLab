@@ -102,7 +102,7 @@ namespace CitiesStreetRacing {
  public sealed class RaceDayLeagueSave:SerializableDataExtensionBase {
   const string Key="RaceLab.Leagues.v1";
   public override void OnSaveData(){if(TwoCopies.Down)return;try{serializableDataManager.SaveData(Key,RaceLeagues.Write());}catch(Exception ex){Debug.LogError("[RaceLab] Leagues save: "+ex);}}
-  public override void OnLoadData(){try{byte[] d=serializableDataManager.LoadData(Key);RaceLeagues.All=new List<RaceLeague>();if(d!=null&&d.Length>0)RaceLeagues.Read(d);}catch(Exception ex){Debug.LogError("[RaceLab] Leagues load: "+ex);}}
+  public override void OnLoadData(){if(Mp.Coming){RaceLeagues.All=new List<RaceLeague>();return;}try{byte[] d=serializableDataManager.LoadData(Key);RaceLeagues.All=new List<RaceLeague>();if(d!=null&&d.Length>0)RaceLeagues.Read(d);}catch(Exception ex){Debug.LogError("[RaceLab] Leagues load: "+ex);}}
  }
 
  // ---- the RaceWay Lab section of the panel (StreetControls.RaceWayTab) ----

@@ -15,7 +15,7 @@ namespace CitiesStreetRacing {
  public sealed class ClosedMouth {public ushort Seg,Node;public Vector3 A,B,Out;public float Back;} // Back: how far from the middle of the junction it stands
  // The streets of one race. Through: the junctions the course runs through (nobody crosses there).
  public sealed class ClosedPlan {
-  public int Meet;public ushort[] Segs=new ushort[0],Through=new ushort[0],Ends=new ushort[0];public ClosedMouth[] Mouths=new ClosedMouth[0];public ClosedFence[] Fence=new ClosedFence[0];
+  public int Meet;public ushort[] Segs=new ushort[0],Through=new ushort[0],Ends=new ushort[0];public ClosedMouth[] Mouths=new ClosedMouth[0];public ClosedFence[] Fence=new ClosedFence[0];public ProTrack Pro; // v32: its curbs and barriers all the way round (null: the plain ones)
   // Which streets and junctions: `segs` the course's streets in any order; `ends` a street's two junctions; `at` the streets
   // of a junction; `drives` whether cars use a street at all. Mouths come without their places yet (Seg and Node only): on
   // every other street of a junction it runs through, and on its own first and last street where traffic goes on past it.
@@ -32,7 +32,7 @@ namespace CitiesStreetRacing {
  public static class RoadClosure {
   public static volatile bool On=true; // Race maker, Legal race, Set-up: "Close the roads"
   public static volatile ClosedPlan[] Published=new ClosedPlan[0];public static volatile bool Any;public static volatile int Sent,Taken; // Sent: vehicles given another route, Taken: taken off the course
-  sealed class Closing {internal ClosedPlan Plan;internal float Seen,From;internal bool Racing;}
+  sealed class Closing {internal ClosedPlan Plan;internal float Seen,From,CrowdAt,TowAt;internal bool Racing;internal int Spot;}
   static readonly List<Closing> all=new List<Closing>();static readonly object gate=new object();static float clock;
   static bool[] closed=new bool[0],through=new bool[0];static float[] back=new float[0]; // by street, by junction; back: where vehicles stop, from the middle of the junction
   static HashSet<ushort> mineS=new HashSet<ushort>(),mineN=new HashSet<ushort>(); // whose marks in the game are ours
@@ -61,17 +61,18 @@ namespace CitiesStreetRacing {
    NetManager nm=NetManager.instance;List<ushort> segs=new List<ushort>();for(int i=0;i<k.LapPoints;i++){ushort s=k.Seg[i];if(s==0&&!k.Closed&&k.S[i]>k.FinishAt){Vector3 at,dir;float half;if(!Tracks.Snap(k.C[i],10f,out at,out dir,out half,out s)||Math.Abs(at.y-k.C[i].y)>5f||Math.Abs(Vector3.Dot(dir,k.D[i]))<.7f)s=0;}if(s!=0&&(segs.Count==0||segs[segs.Count-1]!=s)&&(nm.m_segments.m_buffer[s].m_flags&NetSegment.Flags.Created)!=0)segs.Add(s);}
    return Shut(meet,k,segs,fence,k.Name);}
   // v28: a race in racer mode, which knows its streets but has no course.
-  internal static bool CloseStreets(int id,List<ushort> segs,string name){if(!On_Map())return false;Open(id);NetManager nm=NetManager.instance;segs=segs.FindAll(s=>s!=0&&s<nm.m_segments.m_buffer.Length&&(nm.m_segments.m_buffer[s].m_flags&NetSegment.Flags.Created)!=0);return segs.Count>0&&Shut(id,null,segs,false,name);}
+  internal static bool CloseStreets(int id,List<ushort> segs,string name,ProTrack pro=null){if(!On_Map())return false;Open(id);NetManager nm=NetManager.instance;segs=segs.FindAll(s=>s!=0&&s<nm.m_segments.m_buffer.Length&&(nm.m_segments.m_buffer[s].m_flags&NetSegment.Flags.Created)!=0);return segs.Count>0&&Shut(id,null,segs,false,name,pro);}
   static bool On_Map(){return NetManager.exists&&VehicleManager.exists;}
-  static bool Shut(int meet,RaceCourse k,List<ushort> segs,bool fence,string name){NetManager nm=NetManager.instance;
+  static bool Shut(int meet,RaceCourse k,List<ushort> segs,bool fence,string name,ProTrack pro=null){NetManager nm=NetManager.instance;
    ClosedPlan p=ClosedPlan.Make(segs,s=>new KeyValuePair<ushort,ushort>(nm.m_segments.m_buffer[s].m_startNode,nm.m_segments.m_buffer[s].m_endNode),At,Drives);p.Meet=meet;if(p.Segs.Length==0)return false;
-   List<Vector3> places=new List<Vector3>();foreach(ClosedMouth m in p.Mouths){Place(m);places.Add((m.A+m.B)*.5f);}if(fence){p.Fence=Fence(k,places);k.Fenced=true;} /* (not for a joker lap: its shortcut goes off over the grass) */
+   List<Vector3> places=new List<Vector3>();foreach(ClosedMouth m in p.Mouths){Place(m);places.Add((m.A+m.B)*.5f);}if(fence&&ProTrack.On&&k!=null){try{p.Pro=ProTrack.Of(k);}catch(Exception ex){p.Pro=null;if(errors++<5)Debug.LogWarning("[RaceLab] Professional track: "+ex.Message);}if(p.Pro!=null&&p.Pro.Edges.Length>0)p.Pro.Walls(k);else p.Pro=null;}else p.Pro=pro;
+   if(fence&&p.Pro==null){p.Fence=Fence(k,places);k.Fenced=true;} /* (not for a joker lap: its shortcut goes off over the grass) */
    all.Add(new Closing{Plan=p,Seen=clock,From=clock});Marks();
-   Debug.Log("[RaceLab] Closed roads for \""+name+"\": "+p.Segs.Length+" streets, "+p.Mouths.Length+" barriers across side streets, "+(p.Fence.Length*4)+" m of barrier along the course");return true;}
+   Debug.Log("[RaceLab] Closed roads for \""+name+"\": "+p.Segs.Length+" streets, "+p.Mouths.Length+" barriers across side streets, "+(p.Pro!=null?Mathf.RoundToInt(p.Pro.Metres)+" m of curbs and barriers along the course, "+p.Pro.Spots.Length+" places for spectators":p.Fence.Length*4+" m of barrier along the course"));return true;}
   // Still wanted (every step of its meet); racing: the flag has dropped.
   internal static void Keep(int meet,bool racing){foreach(Closing c in all)if(c.Plan.Meet==meet){c.Seen=clock;c.Racing|=racing;}}
   internal static bool Has(int meet){foreach(Closing c in all)if(c.Plan.Meet==meet)return true;return false;}
-  internal static void Open(int meet){bool any=false;for(int i=all.Count-1;i>=0;i--)if(all[i].Plan.Meet==meet){all.RemoveAt(i);any=true;}if(any)Marks();}
+  internal static void Open(int meet){bool any=false;for(int i=all.Count-1;i>=0;i--)if(all[i].Plan.Meet==meet){Ends(all[i]);all.RemoveAt(i);any=true;}if(any)Marks();}
   internal static void OpenAll(){if(all.Count>0){all.Clear();Marks();}since.Clear();Sent=Taken=0;clock=0f;scan=0;}
   // How many vehicles are still on this race's streets (its racers aside).
   internal static int Left(int meet){foreach(Closing c in all)if(c.Plan.Meet==meet){int n=0;foreach(ushort s in c.Plan.Segs)foreach(ushort id in On_(s))n++;return n;}return 0;}
@@ -101,7 +102,7 @@ namespace CitiesStreetRacing {
   // ---- the traffic ----
   static int scan;static float nextScan;static readonly Dictionary<ushort,float> since=new Dictionary<ushort,float>();static readonly List<ushort> old=new List<ushort>();
   const float Grace=14f; // seconds a vehicle has to get off the course once racing
-  internal static void Tick(float dt){clock+=dt;if(all.Count==0){if(since.Count>0)since.Clear();return;}bool gone=false;for(int i=all.Count-1;i>=0;i--)if(clock-all[i].Seen>1.5f){all.RemoveAt(i);gone=true;} /* (its meet has gone, whichever way) */if(gone)Marks();if(all.Count==0||clock<nextScan)return;nextScan=clock+.25f;
+  internal static void Tick(float dt){clock+=dt;if(all.Count==0){if(since.Count>0)since.Clear();return;}bool gone=false;for(int i=all.Count-1;i>=0;i--)if(clock-all[i].Seen>1.5f){Ends(all[i]);all.RemoveAt(i);gone=true;} /* (its meet has gone, whichever way) */if(gone)Marks();if(all.Count==0||clock<nextScan)return;nextScan=clock+.25f;foreach(Closing c in all)if(c.Plan.Pro!=null)try{Track(c);}catch(Exception ex){if(errors++<5)Debug.LogWarning("[RaceLab] Professional track, its crowd: "+ex.Message);}
    // everybody whose way leads over a closed street gets another one: a quarter of all vehicles at a time
    Vehicle[] v=VehicleManager.instance.m_vehicles.m_buffer;int part=v.Length/4+1,from=scan*part,to=Math.Min(v.Length,from+part);scan=(scan+1)%4;
    for(int i=Math.Max(1,from);i<to;i++){if((v[i].m_flags&Vehicle.Flags.Created)==0||v[i].m_leadingVehicle!=0||v[i].m_path==0)continue;ushort id=(ushort)i;if(v[i].Info==null||v[i].m_transportLine!=0||(v[i].Info.m_vehicleType&VehicleInfo.VehicleType.Car)==0||(v[i].m_flags&Vehicle.Flags.WaitingPath)!=0||!Ordinary(id,ref v[i])||Closed(Here(ref v[i]))||!Leads(ref v[i]))continue;
@@ -110,6 +111,20 @@ namespace CitiesStreetRacing {
    foreach(Closing c in all)foreach(ushort s in c.Plan.Segs){old.Clear();old.AddRange(On_(s));foreach(ushort id in old){float t;if(!since.TryGetValue(id,out t)){since[id]=c.Racing&&clock-c.From>Grace?clock:c.From;continue;}if(!c.Racing||clock-t<Grace)continue;since.Remove(id);Taken++;try{VehicleManager.instance.ReleaseVehicle(id);}catch(Exception ex){if(errors++<5)Debug.LogWarning("[RaceLab] Closed roads, a car off the course: "+ex.Message);}}}
    if(since.Count>0){old.Clear();foreach(KeyValuePair<ushort,float> k in since)if((v[k.Key].m_flags&Vehicle.Flags.Spawned)==0||!Closed(Here(ref v[k.Key])))old.Add(k.Key);foreach(ushort id in old)since.Remove(id);}}
   static int errors;
+  // ---- v32: the track of a professional race while its streets are closed ----
+  public const int CrowdMost=84,CrowdEach=7; // real people along one course; at one place
+  static void Ends(Closing c){if(c.Plan.Pro!=null)MeetCrowd.SendFans(c.Plan.Meet);}
+  // Parked cars are towed off it (again and again: people go on parking), and people are called to one place after the other.
+  static void Track(Closing c){ProTrack t=c.Plan.Pro;if(clock>=c.TowAt){c.TowAt=clock+3f;Tow(t);}ushort[] on=Street.PublishedRacers;if(on!=null&&on.Length>0&&c.Plan.Meet>=0){Vector3[] at=new Vector3[on.Length];for(int i=0;i<at.Length;i++)at[i]=VehicleManager.instance.m_vehicles.m_buffer[on[i]].GetLastFramePosition();ProTrack.Cars=at;}
+   if(!ProTrack.Crowd||!MeetCrowd.RealPeople||clock<c.CrowdAt||t.Spots.Length==0)return;c.CrowdAt=clock+.5f;int have=MeetCrowd.Fans(c.Plan.Meet);if(have>=CrowdMost)return;bool quick=c.Plan.Meet<0&&clock-c.From<6f; /* (racer mode: the race begins in seconds, and the camera looks at the grid) */if(quick)c.CrowdAt=clock;
+   for(int n=0;n<(quick?3:1);n++){int k=c.Spot++;if(k>=t.Spots.Length*2){if(c.Spot>t.Spots.Length*2+40)c.Spot=t.Spots.Length;return;}int s=(k*5)%t.Spots.Length;if(Gcd(5,t.Spots.Length)>1)s=k%t.Spots.Length;MeetCrowd.CallSpot(c.Plan.Meet,t.Spots[s],Math.Min(k<t.Spots.Length?CrowdEach:3,CrowdMost-have),quick);}}
+  static int Gcd(int a,int b){while(b!=0){int c=a%b;a=b;b=c;}return a;}
+  static readonly HashSet<ushort> towed=new HashSet<ushort>();
+  static void Tow(ProTrack t){VehicleManager vm=VehicleManager.instance;towed.Clear();for(int i=0;i<t.N;i+=3){Vector3 p=t.C[i];float r=t.Half[i]+ProTrack.Stand+9f;int x0=Mathf.Clamp((int)((p.x-r)/32f+270f),0,539),x1=Mathf.Clamp((int)((p.x+r)/32f+270f),0,539),z0=Mathf.Clamp((int)((p.z-r)/32f+270f),0,539),z1=Mathf.Clamp((int)((p.z+r)/32f+270f),0,539);
+     for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++){ushort id=vm.m_parkedGrid[z*540+x];int guard=0;while(id!=0&&guard++<32768){ref VehicleParked v=ref vm.m_parkedVehicles.m_buffer[id];if((v.m_flags&3)==1&&(v.m_ownerCitizen==0||v.m_ownerCitizen!=PlayerLife.Id)&&OnTrack(t,i,v.m_position))towed.Add(id);id=v.m_nextGridParked;}}}
+   foreach(ushort id in towed){Taken++;vm.ReleaseParkedVehicle(id);}towed.Clear();}
+  // Is a parked car at p on the track near its point i?
+  public static bool OnTrack(ProTrack t,int i,Vector3 p){for(int q=-3;q<=3;q++){int j=i+q;if(t.Closed)j=((j%t.N)+t.N)%t.N;else if(j<0||j>=t.N)continue;Vector3 d=p-t.C[j];if(Math.Abs(d.y)<4f&&d.x*d.x+d.z*d.z<(t.Half[j]+ProTrack.Stand+1f)*(t.Half[j]+ProTrack.Stand+1f))return true;}return false;}
   // The start: nobody waits for a car that won't leave.
   internal static void Clear(int meet){foreach(Closing c in all)if(c.Plan.Meet==meet)foreach(ushort s in c.Plan.Segs){old.Clear();old.AddRange(On_(s));foreach(ushort id in old){since.Remove(id);Taken++;try{VehicleManager.instance.ReleaseVehicle(id);}catch(Exception ex){if(errors++<5)Debug.LogWarning("[RaceLab] Closed roads, clearing the course: "+ex.Message);}}}}
   // Somebody going about their own business (not ours, no wreck, no lights and siren).

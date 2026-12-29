@@ -122,7 +122,7 @@ namespace CitiesStreetRacing {
    if(best==null){if(startOf!=null&&(startOf.Start-me.C.P).sqrMagnitude>260f*260f)StartOut();return;}if(best==startOf)return;StartOut();startOf=best;
    Vector3 p;float yaw;if(!city.Snap(best.Start,20f,best.Facing.sqrMagnitude>.01f?best.Facing:Vector3.forward,out p,out yaw))return;Vector3 dir=new Vector3(Mathf.Sin(yaw),0f,Mathf.Cos(yaw)),side=new Vector3(dir.z,0f,-dir.x),mid=p;float half=5f,bestD=1e9f;startRoads.Clear();city.Roads(best.Start,20f,startRoads);
    for(int k=0;k<startRoads.Count;k++){RmRoad r=startRoads[k];int i;float t,lat;if(!r.Drive||r.C==null||!r.Find(best.Start.x,best.Start.z,out i,out t,out lat)||Math.Abs(lat)>=bestD)continue;bestD=Math.Abs(lat);half=r.Kerb;mid=Vector3.Lerp(r.C[i],r.C[i+1],t);mid.y=p.y;}
-   Color c=KindColours[(int)best.Kind];for(int k=0;k<4;k++){Vector3 q=mid+side*((k&1)==0?-half-.45f:half+.45f)+dir*(k<2?-4f:4f);if(FlareFoot(ref q))startH[k]=RmFlares.Light(q,c,1f,0f,0,true);}}
+   Color c=EventColour(best);for(int k=0;k<4;k++){Vector3 q=mid+side*((k&1)==0?-half-.45f:half+.45f)+dir*(k<2?-4f:4f);if(FlareFoot(ref q))startH[k]=RmFlares.Light(q,c,1f,0f,0,true);}}
   readonly List<RmRoad> startRoads=new List<RmRoad>();
  }
 }

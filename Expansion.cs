@@ -7,7 +7,7 @@ using UnityEngine;
 namespace CitiesStreetRacing {
  public sealed class ChaseSave:SerializableDataExtensionBase {
   public override void OnSaveData(){if(TwoCopies.Down||Pursuits.Pending!=null)return;try{serializableDataManager.SaveData("StreetRacing.Chases.v1",Pursuits.Save());}catch(Exception ex){Debug.LogError("[StreetRacing] Save: "+ex);}}
-  public override void OnLoadData(){Pursuits.Pending=serializableDataManager.LoadData("StreetRacing.Chases.v1");}
+  public override void OnLoadData(){Pursuits.Pending=null;if(Mp.Coming)return;Pursuits.Pending=serializableDataManager.LoadData("StreetRacing.Chases.v1");}
  }
  public static partial class Pursuits {
   public static volatile int MaxPursuits=4,PatrolLimit=3;

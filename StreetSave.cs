@@ -5,7 +5,7 @@ using UnityEngine;
 namespace CitiesStreetRacing {
  public sealed class SprintSave:SerializableDataExtensionBase {
   public override void OnSaveData(){if(TwoCopies.Down)return;try{RmHooks.BeforeSave();}catch(Exception ex){Debug.LogError("[RaceLab] Racer mode, before saving: "+ex);}if(Street.Pending!=null)return;try{serializableDataManager.SaveData("StreetRacing.Sprints.v1",Street.Write());}catch(Exception ex){Debug.LogError("[StreetRacing] Sprint save: "+ex);}}
-  public override void OnLoadData(){Street.Pending=serializableDataManager.LoadData("StreetRacing.Sprints.v1");}
+  public override void OnLoadData(){Street.Pending=null;if(Mp.Coming)return;Street.Pending=serializableDataManager.LoadData("StreetRacing.Sprints.v1");}
  }
  public static partial class Street {
   internal static byte[] Pending;

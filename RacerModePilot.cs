@@ -64,6 +64,8 @@ namespace CitiesStreetRacing {
     else for(int i=from;i<N;i++){float d=Flat(i,g[q]);if(d<bd){bd=d;best=i;}else if(bd<200f&&d>bd+3600f)break;}
     Gate[q]=S[best];from=best;if(bd>400f)continue; /* (a checkpoint beside the way: driven past, not through) */
     for(int i=Math.Max(0,best-1);i<=Math.Min(N-1,best+1);i++){Vector3 off=C[i]-g[q];float along=off.x*R[i].x+off.z*R[i].z,hi=11f-along,lo=-11f-along;if(hi>Lo[i])Hi[i]=Math.Min(Hi[i],hi);if(lo<Hi[i])Lo[i]=Math.Max(Lo[i],lo);}}}
+  // v32: no further to either side than this (there are barriers); before it is solved.
+  public void Within(float[] most){int c=N;for(int i=0;i<c;i++){float m=most[i];Hi[i]=Math.Min(Hi[i],m);Lo[i]=Math.Max(Lo[i],-m);if(Lo[i]>Hi[i])Lo[i]=Hi[i]=(Lo[i]+Hi[i])*.5f;Verge[i]=0f;if(l2!=null){l2[i]=Mathf.Clamp(l2[i],Lo[i],Hi[i]);h2[i]=Mathf.Clamp(h2[i],l2[i],Hi[i]);}Keep[i]=Mathf.Clamp(Keep[i],Lo[i],Hi[i]);O[i]=Mathf.Clamp(O[i],Lo[i],Hi[i]);O2[i]=Mathf.Clamp(O2[i],Lo[i],Hi[i]);}Bends(O,K,0,c-1);Array.Copy(K,K2,c);}
   public bool Folds(int i){return i>0&&i<N-1&&(C[i].x-C[i-1].x)*(C[i+1].x-C[i].x)+(C[i].z-C[i-1].z)*(C[i+1].z-C[i].z)<0f;}
   float Flat(int i,Vector3 p){float x=C[i].x-p.x,z=C[i].z-p.z;return x*x+z*z;}
 

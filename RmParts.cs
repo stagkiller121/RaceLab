@@ -29,7 +29,7 @@ namespace CitiesStreetRacing {
   public static int KitMost(int place){return RmKitBook.Most(place);}
   public static int KitPrice(int place,int n){return RmKitBook.Price(place,n);}
   // What the tyres and body parts bought for a car came to.
-  public static int Extras(RmBuild b){int sum=0;for(int i=1;i<Treads;i++)if(b.HasTyre((RmTyre)i))sum+=TyreCost[i];for(int p=0;p<RmLook.Kits;p++)for(int n=1;n<=RmKitBook.Most(p);n++)if(b.HasKit(p,n))sum+=RmKitBook.Price(p,n);return sum;}
+  public static int Extras(RmBuild b){int sum=0;for(int i=1;i<Treads;i++)if(b.HasTyre((RmTyre)i))sum+=TyreCost[i];for(int p=0;p<RmLook.Kits;p++)for(int n=1;n<=RmKitBook.Most(p);n++)if(b.HasKit(p,n))sum+=RmKitBook.Price(p,n);for(int n=1;n<=RmSpin.Most;n++)if(b.HasSpin(n))sum+=RmSpin.Price(n);return sum;}
   // How much what is bolted on presses it down; without any there is no wing to set.
   public static float Presses(RmBuild b,bool free){float d=0f;for(int p=0;p<RmLook.Kits;p++){int n=b.Kit(p,free);if(n>0)d+=RmKitBook.Do(p,n)[0];}return d;}
   // The new part of Apply: body, tyres, differential, turbo, the five new sliders. An untouched build changes nothing.
@@ -53,7 +53,7 @@ namespace CitiesStreetRacing {
    if(n()*4f<want)l[Lk.Wing]=1+r.Next(6);if(n()*5f<want)l[Lk.Front]=1+r.Next(2);if(n()*5f<want)l[Lk.Sides]=1+r.Next(2);if(n()<.4)l[Lk.Wheels]=1+r.Next(6);if(n()*6f<want)l[Lk.Bonnet]=1+r.Next(3);if(n()<.4)l[Lk.Pipes]=1+r.Next(3);l[Lk.KitIs]=r.Next(2);l[Lk.RimIs]=r.Next(3);
    if(n()<.4){l[Lk.Glow]=1+r.Next(6);l[Lk.GlowHue]=(float)n();l[Lk.GlowRate]=.2f+.6f*(float)n();}if(n()<.3)l.HeadAt=1+r.Next(5);l[Lk.Horn]=r.Next(8);More_(l,want,unchecked((int)(b.Hue*7654321f)*17+(int)(b.Hue2*1234567f)));b.Own_();}
   // v25: and any of the hundred of each kind, by a draw of its own again.
-  static void More_(RmLook l,float want,int seed){System.Random r=new System.Random(seed);for(int k=0;k<RmKitBook.Kinds;k++){Lk at=(Lk)(RmLook.KitFrom+k);int n=RmKitBook.Old(k)+1+r.Next(RmKitBook.Most(k)-RmKitBook.Old(k));bool swap=r.NextDouble()<.7,add=r.NextDouble()*6f<want;if(k<RmKitBook.Nose&&k!=RmKitBook.Roof?l.At(at)>0&&swap:add)l[at]=n;}l[Lk.BodyIs]=r.Next(4)==0?1f:0f;}
+  static void More_(RmLook l,float want,int seed){System.Random r=new System.Random(seed);for(int k=0;k<RmKitBook.Kinds;k++){Lk at=(Lk)(RmLook.KitFrom+k);int n=RmKitBook.Old(k)+1+r.Next(RmKitBook.Most(k)-RmKitBook.Old(k));bool swap=r.NextDouble()<.7,add=r.NextDouble()*6f<want;if(k<RmKitBook.Nose&&k!=RmKitBook.Roof?l.At(at)>0&&swap:add)l[at]=n;}l[Lk.BodyIs]=r.Next(4)==0?1f:0f;if(r.NextDouble()<.12){l[Lk.Spin]=1+r.Next(RmSpin.Most);l[Lk.SpinIs]=r.Next(3);}}
   // A wrap in the car's own mixed colour (a boss, a mate: theirs is given after the car was rolled).
   public static void Based(RmBuild b){b.Look[Lk.H0]=b.Hue;b.Look[Lk.S0]=b.Sat;b.Look[Lk.V0]=b.Val;}
   // A driver with a name wears the same on every day: n, their number.
@@ -91,7 +91,7 @@ namespace CitiesStreetRacing {
 
   // ---- style points ---- what the player has made of a car's looks, 0-100.
   public static int Style(RmBuild b){if(b==null)return 0;RmLook l=b.Look;float p=0f;bool wrap=l.At(Lk.Wrap)==1,own=wrap||b.Painted;if(own)p+=8f;if(wrap)p+=5f;if(wrap&&l.At(Lk.Coat)>0||b.Finish>=RmFinish.Pearl)p+=3f;int d=l.At(Lk.Design),e=l.At(Lk.Second);if(d>0)p+=12f;if(e>0&&e!=d)p+=5f;if(l.At(Lk.Number)>=0)p+=4f;if(l.Plate.Length>0)p+=3f;if(l.Door.Length>0)p+=3f;if(l.At(Lk.Tint)>0)p+=4f;
-   for(int i=0;i<RmLook.Kits;i++)if(b.Kit(i,true)>0)p+=i==0?7f:5f;if(b.Glow==1)p+=4f;if(l.At(Lk.Glow)>0&&b.Glow!=2)p+=3f;if(l[Lk.HeadSat]>0f)p+=2f;if(b.Smoke==1||l.At(Lk.Smoke)>0)p+=2f;if(b.Flame==1)p+=2f;
+   for(int i=0;i<RmLook.Kits;i++)if(b.Kit(i,true)>0)p+=i==0?7f:5f;if(b.Spin(true)>0)p+=5f;if(b.Glow==1)p+=4f;if(l.At(Lk.Glow)>0&&b.Glow!=2)p+=3f;if(l[Lk.HeadSat]>0f)p+=2f;if(b.Smoke==1||l.At(Lk.Smoke)>0)p+=2f;if(b.Flame==1)p+=2f;
    // colours that go together: the body's with those drawn on it and the light under it
    if(own){float hue=wrap?l[Lk.H0]:b.Hue,sat=wrap?l[Lk.S0]:b.Sat,fit=0f,of=0f;if(d>0){fit+=Go(hue,sat,l[Lk.H1],l[Lk.S1]);of+=1f;}if(b.Glow==1){fit+=Go(hue,sat,b.GlowHue,1f);of+=1f;}if(b.Kit(0,true)>0||b.Kit(2,true)>0){fit+=l.At(Lk.KitIs)==2?Go(hue,sat,l[Lk.KitH],l[Lk.KitS]):1f;of+=1f;}if(of>0f)p+=12f*fit/of;}
    return Mathf.Clamp(Mathf.RoundToInt(p),0,100);}

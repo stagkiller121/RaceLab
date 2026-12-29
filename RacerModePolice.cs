@@ -74,7 +74,7 @@ namespace CitiesStreetRacing {
   bool Looks(int key,Vector3 at,float yaw,Ride r,float dt){RmNotice n=Eyes(key);if(!Open(r)){n.Suspicion=0f;return false;} /* (peace: what it does now doesn't count when that is over) */
    bool sees=RmBounty.InView(at,yaw,r.C.P,r==me?RmBounty.Reach(Worth)*Unseen():90f)&&city.Sees(at+Vector3.up*1.25f,r.C.P+Vector3.up);float rate=RmNotice.Rate(r.C.Speed,r.C.Drifting,race!=null&&phase==Phase.Race&&(r==me||r.Runner>0),r.C.Boost>0f);if(!n.See(dt,sees,r==me?RmBounty.Rate(rate,Worth):rate))return false;n.Suspicion=0f;return true;}
   // Could a chase of this one begin now? (Of the others never too many at once.)
-  bool Open(Ride r){RmWanted w=r.Law;return lesson==null&&r!=grudge&&!w.Chased&&!w.Caught&&w.Down<=0f&&r.C.Sane&&!Home(r)&&(r==me||MoreChases());}
+  bool Open(Ride r){RmWanted w=r.Law;return lesson==null&&!ProPeace&&r!=grudge&&!w.Chased&&!w.Caught&&w.Down<=0f&&r.C.Sane&&!Home(r)&&(r==me||MoreChases());}
   bool MoreChases(){int racers=0,after=0;for(int i=0;i<rides.Count;i++){Ride r=rides[i];if(r.Cop||r==me)continue;racers++;if(r.Law.Chased)after++;}return after<RmForce.Chases(racers);}
   int After(Ride r){int n=0;for(int i=0;i<cops.Count;i++)if(cops[i].Quarry==r)n++;return n;}
   int Wanted(Ride r){int n=RmBudget.Units(RmWanted.Units(r.Law.Level,Station(),r==me),Strength());if(r==me&&n>0)n=Math.Min(MostUnits-1,n+Math.Min(RmBounty.More(Worth),Station()?2:1));return n;}

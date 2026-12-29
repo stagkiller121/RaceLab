@@ -23,7 +23,7 @@ namespace CitiesStreetRacing {
  }
  // Traffic or a parked car near the player.
  public sealed class RmMover {internal ushort Id;internal bool Parked,Fixed,Bike;internal VehicleInfo Info;internal Vector3 P,Was,V,Size;internal float Yaw,Mass,Seen;internal bool Fresh,Stop;internal int Sig;internal float SigT;} // v29: Stop: its brake lights; Sig: its blinker (-1 left, 1 right), SigT when it was last seen lit
- sealed class RmThrown {internal RmBody B;internal ushort Id;internal bool Parked,Held,Reroute;internal CrumpleBody Body; /* Reroute: it needs a way of its own from where it lies (a patrol). Body: its dents */internal VehicleInfo Info;internal Mesh Part;internal VehicleInfo PartOf; /* v25: a piece of a car's body, and whose */internal PropInfo Prop;internal Color Paint;internal float Scale;internal Vector3 Mid;internal readonly RmNear Near=new RmNear();}
+ sealed class RmThrown {internal RmBody B;internal ushort Id;internal bool Parked,Held,Reroute;internal CrumpleBody Body; /* Reroute: it needs a way of its own from where it lies (a patrol). Body: its dents */internal float Lay;/* v34: seconds it has lain still */internal VehicleInfo Info;internal Mesh Part;internal VehicleInfo PartOf; /* v25: a piece of a car's body, and whose */internal PropInfo Prop;internal Color Paint;internal float Scale;internal Vector3 Mid;internal readonly RmNear Near=new RmNear();}
  sealed class RmNear {internal Vector3 At;internal float When=-9f;internal readonly List<RmRoad> Roads=new List<RmRoad>();internal readonly List<RmSolid> Solids=new List<RmSolid>();}
  sealed class RmFoot {internal bool Skip;internal RmShape Shape;internal Vector2 Mid,Half;internal float Top,Mass,Break;internal Vector3 Size,Centre;}
 
@@ -210,11 +210,22 @@ namespace CitiesStreetRacing {
   void Finish(int i){RmThrown w=Thrown[i];Thrown.RemoveAt(i);if(w.Part!=null){UnityEngine.Object.Destroy(w.Part);w.Part=null;}if(w.Body!=null)Crumple.OwnEnd(w.Body);if(w.Info==null)return;if(w.Parked){RmHooks.HiddenParked[w.Id]=false;return;}if(w.Id!=0)RmHooks.Let(w.Id,w.Reroute);}
   // Wrecks and bits lying within r of a place are taken away; a city car among them is handed on as it is, hidden and held.
   internal void Sweep(Vector3 at,float r,Action<RmThrown> keep){for(int i=Thrown.Count-1;i>=0;i--){RmThrown w=Thrown[i];float x=w.B.P.x-at.x,z=w.B.P.z-at.z,far=r+Math.Max(w.B.Half.x,w.B.Half.z);if(x*x+z*z>far*far)continue;if(w.Info==null||!w.Parked&&!w.Held){Finish(i);continue;}Thrown.RemoveAt(i);if(w.Body!=null)Crumple.OwnEnd(w.Body);keep(w);}}
-  void Flying(float dt){for(int i=Thrown.Count-1;i>=0;i--){RmThrown w=Thrown[i];float dx=w.B.P.x-Focus.x,dz=w.B.P.z-Focus.z,d2=dx*dx+dz*dz;
+  void Flying(float dt){rammed.Clear();Fly(dt);for(int k=0;k<rammed.Count;k++){Hit_ h=rammed[k];if(close.Contains(h.M))Throw(h.M,h.M.V,h.At,h.J);}}
+  void Fly(float dt){for(int i=Thrown.Count-1;i>=0;i--){RmThrown w=Thrown[i];float dx=w.B.P.x-Focus.x,dz=w.B.P.z-Focus.z,d2=dx*dx+dz*dz;
     // cars: driven on once out of the way (or, lying in view, after a good while); bits and pieces: cleared away
     if(w.Info!=null?(w.B.Age>9f&&d2>110f*110f)||w.B.Age>26f||w.B.P.y<-300f:(w.B.Age>12f&&d2>50f*50f)||w.B.Age>40f){Finish(i);continue;}
-    if(w.B.Rest)w.B.Age+=dt; /* (lying still it gets older too: else it was never cleared away) */else{under=Fresh(w.Near,w.B.P,1.5f);int n=Mathf.Clamp(Mathf.CeilToInt(dt/.012f),1,6);for(int k=0;k<n;k++){w.B.Step(dt/n,floor);if(w.Info!=null)Bounce(w.B,under);}}
+    // v34: on its wheels and at rest it drives on after a moment, or the street behind it fills up (a dented one a little later: its dents go with that)
+    if(w.Info!=null&&!w.Parked&&w.B.Rest&&RmWhirl.Drives(w.Lay,w.B.Q,w.Body!=null)){Finish(i);continue;}
+    if(w.B.Rest){w.B.Age+=dt;w.Lay+=dt;} /* (lying still it gets older too: else it was never cleared away) */else{under=Fresh(w.Near,w.B.P,1.5f);int n=Mathf.Clamp(Mathf.CeilToInt(dt/.012f),1,6);for(int k=0;k<n;k++){w.B.Step(dt/n,floor);if(w.Info!=null)Bounce(w.B,under);}if(w.Info!=null)Ram(w);}
     if(w.Held&&!RmHooks.Move(w.Id,w.B.P-w.B.Q*w.Mid,w.B.Q)){w.Held=false;w.Id=0;}}} // (the city took the vehicle away meanwhile: its number may be another car's now)
+  // v34: a thrown car doesn't go through the others: what stands or drives in its way is hit by it in turn.
+  sealed class Hit_ {internal RmMover M;internal Vector3 At,J;}readonly List<Hit_> rammed=new List<Hit_>();
+  void Ram(RmThrown w){RmBody b=w.B;if(b.V.x*b.V.x+b.V.z*b.V.z<2.5f)return;Vector3 f=b.Q*Vector3.forward;RmBox box=new RmBox(b.P,Mathf.Atan2(f.x,f.z),b.Half.x,b.Half.z*Mathf.Clamp(Mathf.Sqrt(f.x*f.x+f.z*f.z),.4f,1f));float reach=box.Reach;RmContact c;
+   for(int k=0;k<close.Count;k++){RmMover m=close[k];float dx=m.P.x-b.P.x,dz=m.P.z-b.P.z,far=reach+m.Size.z*.5f+m.Size.x*.5f;if(dx*dx+dz*dz>far*far||m.P.y>b.P.y+b.Half.y||m.P.y+m.Size.y<b.P.y-b.Half.y||!box.Box(new RmBox(m.P,m.Yaw,m.Size.x*.48f,m.Size.z*.49f),out c))continue;
+     Vector3 j;float closing;bool solid=m.Fixed||m.Mass>=60000f||rammed.Count>1||RmHooks.Taken(m);bool goes=RmWhirl.Meet(b,c.N,c.Depth,new Vector3(c.At.x,b.P.y-b.Half.y*.2f,c.At.y),m.V,m.Mass,solid,out j,out closing);if(goes)rammed.Add(new Hit_{M=m,At=new Vector3(c.At.x,m.P.y+m.Size.y*.4f,c.At.y),J=j});}
+   for(int k=0;k<Thrown.Count;k++){RmThrown o=Thrown[k];if(o==w||o.Info==null)continue;float dx=o.B.P.x-b.P.x,dz=o.B.P.z-b.P.z,far=reach+o.B.Half.z+o.B.Half.x;if(dx*dx+dz*dz>far*far||Math.Abs(o.B.P.y-b.P.y)>o.B.Half.y+b.Half.y)continue;Vector3 g=o.B.Q*Vector3.forward;if(!box.Box(new RmBox(o.B.P,Mathf.Atan2(g.x,g.z),o.B.Half.x,o.B.Half.z*Mathf.Clamp(Mathf.Sqrt(g.x*g.x+g.z*g.z),.4f,1f)),out c))continue;Vector3 j;float closing;Vector3 at=new Vector3(c.At.x,b.P.y,c.At.y);if(RmWhirl.Meet(b,c.N,c.Depth,at,o.B.V,o.B.Mass,false,out j,out closing))o.B.Push(at,j);}}
+  // What lies there and doesn't move (RacerMode.Lying).
+  internal void Down(List<LaneThing> into){for(int i=0;i<Thrown.Count;i++){RmThrown w=Thrown[i];if(w.Info!=null&&w.B.V.sqrMagnitude<.5f)into.Add(RoadRound.Of(w.B.P-Vector3.up*w.B.Half.y,w.B.Q,w.B.Half*2f));}}
   bool Under(Vector3 at,out float y){float g;return Ground(under,at,.3f,out y,out g);}
   // Thrown cars stop at walls too.
   readonly List<RmContact> bounced=new List<RmContact>();
@@ -248,10 +259,10 @@ namespace CitiesStreetRacing {
      RmBody b=new RmBody{P=s.P+q*mid,Q=q,Half=Vector3.Max(size*.5f,Vector3.one*.05f),Mass=Math.Max(8f,s.Mass)};Vector3 imp=new Vector3(push.x,0f,push.y);imp=Vector3.ClampMagnitude(imp/b.Mass,car.Speed*1.15f+2f)*b.Mass;
      b.Push(new Vector3(b.P.x,Mathf.Lerp(b.P.y,at.y,.35f),b.P.z),imp+Vector3.up*(b.Mass*(1.5f+closing*.12f)));Thrown.Add(new RmThrown{B=b,Prop=s.Prop,Paint=s.Paint,Scale=s.Scale,Mid=mid});}
     if(OnBreak!=null)OnBreak(at,new Vector3(push.x,0f,push.y).normalized,closing,s.Tree!=null);if(OnThing!=null)OnThing(car,s,closing);return;}
-   Vector3 p3=new Vector3(push.x,0f,push.y);RmThrown w=c.What as RmThrown;if(w!=null){w.B.Push(new Vector3(c.At.x,w.B.P.y-w.B.Half.y*.2f,c.At.y),p3+Vector3.up*(p3.magnitude*.12f));return;}
+   Vector3 p3=new Vector3(push.x,0f,push.y);RmThrown w=c.What as RmThrown;if(w!=null){w.B.Push(new Vector3(c.At.x,w.B.P.y-w.B.Half.y*.2f,c.At.y),p3+Vector3.up*(w.B.V.y>.4f?0f:Math.Min(p3.magnitude*.05f,w.B.Mass*.5f)));return;} /* v34: (every touch lifted it a little more: pushed along, a car climbed into the air) */
    RmMover m=c.What as RmMover;if(m==null)return;if(OnCar!=null&&closing>2.5f&&OnCar(car,m,closing,p3))return;
    bool heavy=m.Mass>5000f;if(m.Fixed||m.Mass>=60000f||closing<(heavy?15f:m.Bike?3.5f:5.5f)&&!car.Ramming||RmHooks.Taken(m))return;
-   float lift=Mathf.Clamp(closing*.036f,.04f,.85f)*(car.Ramming?1.6f:1f);if(car.Ramming)p3*=1.6f;Throw(m,m.V,new Vector3(c.At.x,m.P.y+m.Size.y*.3f,c.At.y),p3+Vector3.up*(p3.magnitude*lift*.45f));}
+   float lift=Mathf.Clamp(closing*.036f,.04f,.85f)*(car.Ramming?1.6f:1f);if(car.Ramming)p3*=1.6f;Throw(m,m.V,new Vector3(c.At.x,m.P.y+m.Size.y*.3f,c.At.y),p3+Vector3.up*Math.Min(p3.magnitude*lift*.45f,m.Mass*RmWhirl.Lift(closing,car.Ramming)));}
 
   // ---- a place on the road near a point: where, which way it goes there; the car keeps to its side ----
   // (below: only in a tunnel, else only outside; height counts three times: under a bridge it is the street below)
@@ -313,7 +324,7 @@ namespace CitiesStreetRacing {
   // brake in good time and, when it has to be, harder than the game lets them; they move over a little for one that comes from
   // behind or towards them. (The simulation's own thread, or several of them: nothing is kept but when one last moved over.)
   static readonly uint[] eased=new uint[65536];
-  public static void Mind(ushort vehicleID,ref Vehicle vehicleData,ref Vehicle.Frame frameData,ref float maxSpeed,ref bool blocked,ref Vector3 collisionPush,float maxBraking){if(maxSpeed>RmTempo.Slow&&RmTempo.Calm(vehicleID,ref vehicleData))maxSpeed=RmTempo.Cruise(maxSpeed);Seen[] all=Racers,own=Cities;if(all.Length+own.Length==0)return;if(own.Length>0&&Street.IsRacer(vehicleID)){own=None;if(all.Length==0)return;}
+  public static void Mind(ushort vehicleID,ref Vehicle vehicleData,ref Vehicle.Frame frameData,ref float maxSpeed,ref bool blocked,ref Vector3 collisionPush,float maxBraking){if(maxSpeed>RmTempo.Slow&&RmTempo.Calm(vehicleID,ref vehicleData))maxSpeed=RmTempo.Cruise(maxSpeed);if(vehicleData.m_blockCounter>=RoadRound.Wait&&RoadRound.Any){Vector3 a=frameData.m_rotation*Vector3.forward;a.y=0f;if(a.sqrMagnitude>.1f)RoadRound.Try(vehicleID,ref vehicleData,frameData.m_position,a.normalized,vehicleData.Info.m_generatedInfo.m_size,Side);}Seen[] all=Racers,own=Cities;if(all.Length+own.Length==0)return;if(own.Length>0&&Street.IsRacer(vehicleID)){own=None;if(all.Length==0)return;}
    Vector3 f=frameData.m_rotation*Vector3.forward,p=frameData.m_position;f.y=0f;float m=Mathf.Sqrt(f.x*f.x+f.z*f.z);if(!(m>.1f))return;f=new Vector3(f.x/m,0f,f.z/m);Vector3 size=vehicleData.Info.m_generatedInfo.m_size;float speed=frameData.m_velocity.magnitude;
    RmAhead way=new RmAhead(p,vehicleData.m_targetPos0,vehicleData.m_targetPos1,vehicleData.m_targetPos2,vehicleData.m_targetPos3);RmHeedWord w=new RmHeedWord{Most=RmHeed.Free},c=w;
    /* (v25.1: racer mode drives in real seconds, the city's own races on a clock of their own: each with its measure of this car. With one for both, traffic took itself for half as fast as it was beside the player) */const float real=RmTempo.Step,race=CarPhysics.StepSeconds;float v=speed/real,brake=Math.Max(1f,maxBraking/(real*real)),v2=speed/race,brake2=Math.Max(1f,maxBraking/(race*race));
@@ -356,7 +367,7 @@ namespace CitiesStreetRacing {
   internal static bool Taken(RmMover m){return !m.Parked&&Taken(m.Id);}
   internal static bool Taken(ushort id){foreach(RoadDrama.Wreck w in RoadDrama.CrashEngine.Published)if(w.ID==id)return true;return Street.IsRacer(id)||RaceEngine.Drives(id)||(VehicleManager.instance.m_vehicles.m_buffer[id].m_flags&Vehicle.Flags.Emergency2)!=0;}
   // Everything back as it was (the mode is left, or the city closes).
-  internal static void Reset(bool unload){Racers=new Seen[0];if(unload)Cities=new Seen[0];RmPeople.Reset(unload);lock(held){if(unload){held.Clear();holding=0;}else foreach(Pose p in held.Values){p.Done=true;if(p.Info.m_vehicleAI is PoliceCarAI)p.Reroute=true;}}Array.Clear(HiddenParked,0,HiddenParked.Length);if(unload){Array.Clear(Hidden,0,Hidden.Length);harmony=null;drawing=false;}}
+  internal static void Reset(bool unload){Racers=new Seen[0];RoadRound.Mode=new LaneThing[0];if(unload)Cities=new Seen[0];RmPeople.Reset(unload);lock(held){if(unload){held.Clear();holding=0;}else foreach(Pose p in held.Values){p.Done=true;if(p.Info.m_vehicleAI is PoliceCarAI)p.Reroute=true;}}Array.Clear(HiddenParked,0,HiddenParked.Length);if(unload){Array.Clear(Hidden,0,Hidden.Length);harmony=null;drawing=false;}}
   // People see it coming: most of those in its way step aside (the game thread moves them).
   internal static void Dodge(Vector3 p,Vector3 v){RmPeople.Dodge(p,v);} /* (RacerModePeople.cs) */
  }

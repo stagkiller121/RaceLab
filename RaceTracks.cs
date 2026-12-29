@@ -25,6 +25,8 @@ namespace CitiesStreetRacing {
   internal Track Copy(){Track t=new Track{Id=Id,Name=Name,Kind=Kind,Laps=Laps,Meet=Meet,Center=Center,Radius=Radius,Facing=Facing,Formation=Formation,Rally=Rally,Play=Play.Copy()};t.Points.AddRange(Points);return t;}
  }
  public static class TrackRules {
+  // v31: a route as lines from above, for its picture on a card.
+  public static Vector2[][] Lines(Track t){List<Vector2> l=new List<Vector2>();if(t.Kind==TrackKind.Radius){for(int i=0;i<=40;i++){float a=i*Mathf.PI/20f;l.Add(new Vector2(t.Center.x+Mathf.Sin(a)*t.Radius,t.Center.z+Mathf.Cos(a)*t.Radius));}}else{l.Add(new Vector2(t.Meet.x,t.Meet.z));foreach(Vector3 p in t.Points)l.Add(new Vector2(p.x,p.z));if(t.Kind==TrackKind.Circuit)l.Add(l[0]);}return new[]{l.ToArray()};}
   public const float CheckpointReach=32f,SnapRange=60f,MinRadius=150f,MaxRadius=2500f,CloseLoop=30f,CircuitChance=.5f;
   public const int MinPoints=1,MaxPoints=40,RandomMin=4,RandomMax=7;
   // The order racers drive through: the checkpoints, and for a circuit the start line again, lap after lap.

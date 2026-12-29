@@ -124,6 +124,7 @@ namespace CitiesStreetRacing {
    uint seed=SimulationManager.instance.m_randomizer.UInt32(uint.MaxValue);
    Meet m=new Meet{Track=route!=null?route.Id:0,Called=called,Id=nextId++,Seed=seed,Segment=seg,Spot=spot,Along=along,Right=Vector3.Cross(Vector3.up,along).normalized,HalfWidth=half,Started=clock,PhaseAt=clock,LastArrival=clock,Phase=MeetPhase.Gathering,NextInvite=clock+25,EmptySince=clock};
    m.EndAt=clock+MeetRules.MinLife+(seed%1000u)/1000f*(MeetRules.MaxLife-MeetRules.MinLife);m.Spectators=8+(int)(seed%7u)+League.Crowd();if(route!=null){m.Formation=route.Formation;m.FixedFacing=Faced(route);}
+   if(!called&&ProTrack.Auto&&RoadClosure.On&&seed%4u==0u){m.Legal=true;m.Police=false;} /* (v32: now and then the city holds a professional race: closed roads, curbs, barriers, spectators) */
    if(!called){PlanAhead();m.Theme=themes[0];themes.RemoveAt(0);} // the calendar's next meet (a theme night invites one class)
    int want=MeetRules.MinCars+SimulationManager.instance.m_randomizer.Int32((uint)(MeetRules.MaxCars-MeetRules.MinCars+1));
    // v12: the people first - the cars come once enough are there (Step: Crowd)
@@ -259,7 +260,7 @@ namespace CitiesStreetRacing {
    // v7: an outrun, a cannonball run across town, a Blacklist challenge, a crew-vs-crew team race, a drift battle, a
    // time attack; a circuit may start rolling behind the pace
    m.Format=HeatFormat.Race;m.BurnUntil=0f;m.BurnA=m.BurnB=0;ref ColossalFramework.Math.Randomizer rnd=ref SimulationManager.instance.m_randomizer;int roll=rnd.Int32(100u);bool open=m.Track==0;
-   if(League.Formats&&!m.Test){
+   if(League.Formats&&!m.Test&&!m.Legal){
     if(open&&roll<12)m.Format=HeatFormat.Drag;
     else if(open&&roll<20){m.Format=HeatFormat.Outrun;n=2;RivalsFirst(pool);}
     else if(open&&roll<27)m.Format=HeatFormat.Cannonball;
@@ -272,7 +273,7 @@ namespace CitiesStreetRacing {
    Prepare(m,n);if(m.Format==HeatFormat.Race&&League.Formats&&!m.Test&&m.HeatLaps>=2&&n>=3&&roll>=51&&roll<71)m.Format=HeatFormat.Elimination;
    m.Rolling=League.Formats&&!m.Test&&m.HeatLaps>=2&&(m.Format==HeatFormat.Race||m.Format==HeatFormat.Team||m.Format==HeatFormat.Elimination)&&rnd.Int32(100u)<35;
    if(ForceFormat>=0)m.Rolling=ForceRolling&&m.HeatLaps>=2;
-   if(m.HeatSeq!=null)m.HeatName=Prefix(m.Format)+m.HeatName+(m.Theme>=0?" ("+ThemeName(m.Theme).ToLowerInvariant()+")":"");
+   if(m.HeatSeq!=null)m.HeatName=(m.Legal&&!m.Test?"Pro ":"")+Prefix(m.Format)+m.HeatName+(m.Theme>=0?" ("+ThemeName(m.Theme).ToLowerInvariant()+")":"");
    if(m.Format==HeatFormat.Handicap)Handicap.Front(pool,n,c=>c.Prefab); /* (v22) */
    LineUp(m,pool,n,MeetRules.LineupSeconds-.5f);
    m.Phase=MeetPhase.Lineup;m.PhaseAt=clock;m.Heats++;Status="Race meet: "+n+" racers lining up (heat "+m.Heats+").";

@@ -21,7 +21,7 @@ namespace CitiesRaceLab {
  sealed class Standing {internal string Key,Rival="";internal int Points,Wins;}
  public sealed class RaceSave:SerializableDataExtensionBase {
   public override void OnSaveData(){if(CitiesStreetRacing.TwoCopies.Down||RaceDirector.Pending!=null)return;try{serializableDataManager.SaveData("RaceLab.Director.v1",RaceDirector.Save());}catch(Exception ex){Debug.LogError("[RaceLab] Save: "+ex);}}
-  public override void OnLoadData(){RaceDirector.Pending=serializableDataManager.LoadData("RaceLab.Director.v1");}
+  public override void OnLoadData(){RaceDirector.Pending=null;if(CitiesStreetRacing.Mp.Coming)return;RaceDirector.Pending=serializableDataManager.LoadData("RaceLab.Director.v1");}
  }
  public static partial class RaceDirector {
   internal static byte[] Pending;static readonly Dictionary<string,Standing> standings=new Dictionary<string,Standing>();public static volatile string[] Standings=new string[0];static int season=1,round;static string champion="";

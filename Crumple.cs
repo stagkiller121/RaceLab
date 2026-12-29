@@ -219,11 +219,12 @@ namespace CitiesStreetRacing {
   // Pressed: dents handed to the pressing so far; Fitted: dents in the mesh it is drawn with; Redo: dents were merged -
   // all pressed again; Gone: the game has released the vehicle (set at once on its thread: nothing of this car counts)
   internal int Holes;internal Vector3 HoleHalf=Vector3.one; /* v25: panels that have come loose are left out of its body (RacerModePanels.cs) */internal int Pressed,Fitted;internal Piece[] Pieces;internal bool Bad,Redo;internal volatile bool Gone;internal Work Job;
+  internal CarShell.Shell Want,Shell;internal CrumpleBody Twin; /* v34: the body less what its parts replace: the one it should have, the one its mesh is made of; the same car being pressed anew on another shape */
   internal Vector3 LastP;internal float LastDepth;internal uint LastFrame;
   // v17: the number of the fit its mesh is from (a new one each time it is pressed again - what rides on the panels is
   // placed anew: Crumple.Stamp); its model's full-detail distance while it is raised for this car's draw (Raise)
   internal int Stamp;internal float LodWas,LodSet;
-  internal sealed class Piece {internal Mesh Orig,Mine;internal BodyShape Shape;internal Raw Raw;internal Vector3[] Moved,Normals,At;}
+  internal sealed class Piece {internal CarShell.Shell From;internal Mesh Orig,Mine;internal BodyShape Shape;internal Raw Raw;internal Vector3[] Moved,Normals,At;}
   // a model's mesh as read, before it is divided; the pressing under way on another thread (dents From..To)
   internal sealed class Raw {internal Vector3[] V,N;internal Vector4[] T,Tyres;internal Vector2[] UV;internal Color32[] C;internal int[][] Tri;}
   internal sealed class Work {internal Piece[] Pieces;internal Dent[] Dents;internal int From,To;internal float Lo=1f,Hi;internal volatile bool Done;internal Exception Error;}
@@ -418,8 +419,9 @@ namespace CitiesStreetRacing {
   static void Press(CrumpleBody b,VehicleInfo info){if(info==null)return;
    if(b.Pieces==null){int n=1+(info.m_subMeshes!=null?info.m_subMeshes.Length:0);
     if(Dividing(info))return;
-    CrumpleBody.Piece[] ps=new CrumpleBody.Piece[n];bool got=false;
+    CrumpleBody.Piece[] ps=new CrumpleBody.Piece[n];bool got=false;b.Shell=b.Want!=null&&b.Want.M!=null?b.Want:null;
     for(int i=0;i<n;i++){VehicleInfoBase holds=Holder(info,i);if(holds==null||holds.m_mesh==null)continue;Mesh m=holds.m_mesh;CrumpleBody.Piece p=new CrumpleBody.Piece{Orig=m};
+     if(i==0&&b.Shell!=null){ShellMesh s=b.Shell.M;p.From=b.Shell;p.Shape=b.Shell.Dent;if(p.Shape==null)p.Raw=new CrumpleBody.Raw{V=s.V,N=s.N,T=s.T,UV=s.UV,C=s.C,Tri=s.Tri,Tyres=b.Shell.Tyres};ps[i]=p;got=true;continue;}
      if(!shapes.TryGetValue(m,out p.Shape)||p.Shape==null){p.Shape=null;p.Raw=Read(m,holds);if(p.Raw==null)continue;}
      ps[i]=p;got=true;}
     if(!got){b.Bad=true;return;}b.Pieces=ps;b.Pressed=b.Fitted=0;b.Redo=false;}
@@ -440,14 +442,14 @@ namespace CitiesStreetRacing {
    catch(Exception ex){w.Error=ex;}
    finally{System.Threading.Interlocked.Decrement(ref working);w.Done=true;}}
   static void Fit(CrumpleBody b){CrumpleBody.Work w=b.Job;b.Job=null;if(w.Error!=null)throw w.Error;
-   foreach(CrumpleBody.Piece p in b.Pieces){if(p==null)continue;BodyShape s=p.Shape;if(p.Raw!=null){p.Raw=null;Keep(p.Orig,s);}
+   foreach(CrumpleBody.Piece p in b.Pieces){if(p==null)continue;BodyShape s=p.Shape;if(p.Raw!=null){p.Raw=null;if(p.From!=null)p.From.Dent=s;else Keep(p.Orig,s);}
     if((object)p.Mine==null){Mesh m=new Mesh{name="RaceLab dents"};m.MarkDynamic();p.Mine=m;m.vertices=p.At;m.normals=p.Normals;if(s.T!=null)m.tangents=s.T;if(s.UV!=null)m.uv=s.UV;if(s.C!=null)m.colors32=s.C;m.subMeshCount=s.Tri.Length;for(int q=0;q<s.Tri.Length;q++)m.SetTriangles(s.Tri[q],q);m.RecalculateBounds();}
     else{p.Mine.vertices=p.At;p.Mine.normals=p.Normals;}}
    // where each dent landed on the bodywork: pressed again later (the car seen again after a while far off), it lands
    // there again (not after a merge: the list has changed under this work, and all of it is pressed again anyway)
    if(!b.Redo)for(int i=0;i<w.Dents.Length&&w.From+i<b.Dents.Count;i++){Dent d=b.Dents[w.From+i];d.P=w.Dents[i].P;b.Dents[w.From+i]=d;}
    b.Pressed=b.Fitted=w.To;b.Lo=w.Lo;b.Hi=w.Hi;if(++fits==0)fits=1;b.Stamp=fits;}
-  static void Bare(CrumpleBody b){if(open==b)Back(b,null);if(b.Pieces!=null)foreach(CrumpleBody.Piece p in b.Pieces)if(p!=null&&p.Mine!=null)UnityEngine.Object.Destroy(p.Mine);b.Pieces=null;b.Pressed=b.Fitted=0;b.Job=null;} // (work still under way is on arrays nobody uses any more)
+  static void Bare(CrumpleBody b){if(open==b)Back(b,null);if(b.Pieces!=null)foreach(CrumpleBody.Piece p in b.Pieces)if(p!=null&&p.Mine!=null)UnityEngine.Object.Destroy(p.Mine);b.Pieces=null;b.Pressed=b.Fitted=0;b.Job=null;if(b.Twin!=null){CrumpleBody t=b.Twin;b.Twin=null;Bare(t);}} // (work still under way is on arrays nobody uses any more)
   static void Drop(ushort car){CrumpleBody b=bodies[car];if(b==null)return;Bare(b);bodies[car]=null;live.Remove(b);any=live.Count>0;Cars=live.Count;}
   // The vehicle is gone: its dents and its soot (Drop alone: a car that only gives up its dents).
   static void Forget(ushort car){if(burnt[car]>0f){burnt[car]=0f;if(--soots<=0){soots=0;sooty=false;}}Drop(car);}
@@ -456,7 +458,12 @@ namespace CitiesStreetRacing {
   // Hit at `at` (on the car: x right, y up, z forward), pushed `inward`, at a speed (m/s): it shows as soon as it is pressed.
   internal static void OwnHit(CrumpleBody b,Vector3 at,Vector3 inward,float speed){if(!On||speed<=CrumpleRules.Free||inward.sqrMagnitude<1e-4f)return;Vector3 n=inward.normalized;int zone=CrumpleRules.Zone(n);float fresh=CrumpleRules.More(b.Zone[zone],CrumpleRules.Depth(speed,Strength),zone);if(fresh<.008f)return;float seed=(b.Dents.Count*101)%628*.01f;
    if(b.Dents.Count<MaxDents)b.Dents.Add(new Dent{P=at,N=n,D=fresh,Seed=seed});else{fresh=CrumpleRules.Merge(b.Dents,at,n,fresh,seed);if(fresh<=0f)return;b.Redo=true;}b.Zone[zone]+=fresh;}
-  internal static void OwnTick(CrumpleBody b,VehicleInfo info){if(!On||b.Bad)return;try{if(b.Job!=null){if(b.Job.Done)Fit(b);}else if(working<2&&(b.Redo||b.Pressed<b.Dents.Count)&&(b.Pieces!=null||!Dividing(info)))Press(b,info);}catch(Exception ex){Bare(b);b.Bad=true;if(errors++<3)Debug.LogError("[RaceLab] Dents on the racer's car: "+ex);}}
+  // v34: the body it is to be drawn with (null: the model's own). A dented one keeps its old look until its dents are pressed into the new one.
+  internal static void OwnShell(CrumpleBody b,CarShell.Shell s){if(b!=null)b.Want=s;}
+  static void Twin(CrumpleBody b,VehicleInfo info){CrumpleBody t=b.Twin;if(t!=null&&t.Want!=b.Want){b.Twin=null;Bare(t);t=null;}if(t==null){t=b.Twin=new CrumpleBody{Prefab=b.Prefab,Want=b.Want};t.Dents.AddRange(b.Dents);}
+   if(t.Job!=null){if(t.Job.Done)Fit(t);}else if(t.Pressed<t.Dents.Count&&working<2&&(t.Pieces!=null||!Dividing(info)))Press(t,info);if(t.Bad){b.Want=b.Shell;b.Twin=null;Bare(t);return;}if(t.Job!=null||t.Fitted<=0||t.Pieces==null)return;
+   foreach(CrumpleBody.Piece p in b.Pieces)if(p!=null&&p.Mine!=null)UnityEngine.Object.Destroy(p.Mine);b.Pieces=t.Pieces;b.Shell=t.Shell;b.Want=t.Want;b.Lo=t.Lo;b.Hi=t.Hi;b.Pressed=b.Fitted=Math.Min(t.Fitted,b.Dents.Count);b.Stamp=t.Stamp;b.Twin=null;t.Pieces=null;}
+  internal static void OwnTick(CrumpleBody b,VehicleInfo info){if(!On||b.Bad)return;try{if(b.Want!=b.Shell&&b.Pieces!=null&&b.Fitted>0&&b.Job==null){Twin(b,info);if(b.Bad||b.Twin!=null&&b.Twin.Job!=null)return;}if(b.Job!=null){if(b.Job.Done)Fit(b);}else if(working<2&&(b.Redo||b.Pressed<b.Dents.Count)&&(b.Pieces!=null||!Dividing(info)))Press(b,info);}catch(Exception ex){Bare(b);b.Bad=true;if(errors++<3)Debug.LogError("[RaceLab] Dents on the racer's car: "+ex);}}
   internal static void OwnDraw(CrumpleBody b,VehicleInfo info,bool mine){if(On&&b.Pieces!=null&&b.Fitted>0)Swap(b,info,mine);}
   internal static void OwnEnd(CrumpleBody b){Bare(b);}
   // v22: Shift, Stamp and Level for such a car (what its owner bolted on and drew on it goes with its panels), and a city car's dents while they are drawn.

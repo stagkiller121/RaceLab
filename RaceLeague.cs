@@ -165,6 +165,7 @@ namespace CitiesStreetRacing {
   // A race starts: who drives what (for names, rivalries, the ticker).
   internal static void Enter(ushort car,uint citizen){uint k=KeyOf(car,citizen);lock(drivers)drivers[car]=k;Profile p=Get(k,car);if(p.Retired){p.Retired=false;RaceNews.Add(car,0,NewsKind.Comeback);}try{VehicleInfo i=VehicleManager.instance.m_vehicles.m_buffer[car].Info;if(i!=null)p.Car=Nice(i.name);}catch(Exception){}}
   internal static void Leave(ushort car){lock(drivers)drivers.Remove(car);}
+  internal static string ShortName(string asset){return Nice(asset);}
   static string Nice(string asset){int dot=asset.IndexOf('.');string s=dot>=0&&dot<asset.Length-1?asset.Substring(dot+1):asset;return s.Replace("_Data","").Trim();}
   public static string NameOf(ushort car){if(car==0)return "";Profile p=ProfileOf(car);return p!=null?p.Full:VehicleName(car);}
   public static Profile ProfileOf(ushort car){lock(drivers){uint k;Profile p;return drivers.TryGetValue(car,out k)&&profiles.TryGetValue(k,out p)?p:null;}}
@@ -283,8 +284,8 @@ namespace CitiesStreetRacing {
   internal static void Bump(float amount){Hype=Math.Min(100f,Hype+amount);}
 
   // ---- money: bets and fines go through the city's budget (simulation thread) ----
-  static void Money(int cents){try{EconomyManager.instance.AddResource(EconomyManager.Resource.RewardAmount,cents,ItemClass.Service.None,ItemClass.SubService.None,ItemClass.Level.None);}catch(Exception ex){Debug.LogWarning("[StreetRacing] Money: "+ex.Message);}}
-  static bool Pay(int cents){try{return EconomyManager.instance.FetchResource(EconomyManager.Resource.Construction,cents,ItemClass.Service.None,ItemClass.SubService.None,ItemClass.Level.None)==cents;}catch(Exception){return false;}}
+  static void Money(int cents){if(Mp.Guest)return; /* (the city's money is the host's) */try{EconomyManager.instance.AddResource(EconomyManager.Resource.RewardAmount,cents,ItemClass.Service.None,ItemClass.SubService.None,ItemClass.Level.None);}catch(Exception ex){Debug.LogWarning("[StreetRacing] Money: "+ex.Message);}}
+  static bool Pay(int cents){if(Mp.Guest)return false;try{return EconomyManager.instance.FetchResource(EconomyManager.Resource.Construction,cents,ItemClass.Service.None,ItemClass.SubService.None,ItemClass.Level.None)==cents;}catch(Exception){return false;}}
   // The player bets on a car lined up at a meet (odds from its class and its driver's REP).
   public static float Odds(ushort car,ushort[] field){float mine=Rating(car),total=0f;foreach(ushort c in field)total+=Rating(c);float share=total>0f?mine/total:.5f;return Mathf.Clamp(.92f/Math.Max(.05f,share),1.15f,12f);}
   static float Rating(ushort car){VehicleInfo i=VehicleManager.instance.m_vehicles.m_buffer[car].Info;float cls=i!=null?Garage.ClassOf(i.name):0;Profile p=ProfileOf(car);return 1f+cls*.35f+(p!=null?Mathf.Min(1.5f,p.Rep/600f):0f);}
@@ -321,6 +322,6 @@ namespace CitiesStreetRacing {
  }
  public sealed class LeagueSave:SerializableDataExtensionBase {
   public override void OnSaveData(){if(TwoCopies.Down||League.Pending!=null)return; /* (still pending: it was never put back, the city couldn't be loaded: what the save has stays) */try{serializableDataManager.SaveData("StreetRacing.League.v1",League.Write());}catch(Exception ex){Debug.LogError("[StreetRacing] League save: "+ex);}}
-  public override void OnLoadData(){League.Pending=serializableDataManager.LoadData("StreetRacing.League.v1");}
+  public override void OnLoadData(){League.Pending=null;if(Mp.Coming)return;League.Pending=serializableDataManager.LoadData("StreetRacing.League.v1");}
  }
 }
